@@ -1,0 +1,4 @@
+review_text,customer_id,product_id,star_rating,review_headline,product_name,verified_purchase,marketplace
+"This product is amazing! Works perfectly and exceeded my expectations. Highly recommended for anyone looking for quality.",CUSTOMER_001,B00ABCD123,5,"Great product, very satisfied",Wireless Bluetooth Headphones,Y,US
+"Terrible quality. Broke after one week of light use. Complete waste of money.",CUSTOMER_002,B00ABCD124,1,"Broke quickly, avoid",Portable Phone Charger,Y,US
+"Decent product for the price. Not the best quality but works as advertised.",CUSTOMER_003,B00ABCD125,3,"Average quality, fair price",USB Cable 6ft,N,US

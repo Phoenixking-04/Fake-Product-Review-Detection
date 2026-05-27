@@ -1,0 +1,146 @@
+{% extends 'base.html' %}
+{% block title %}Reviewer Analysis | Fake Review Monitor{% endblock %}
+{% block content %}
+<div class="card">
+  <h2><i class="fas fa-user-check"></i> Reviewer Pattern Analysis</h2>
+  <p style="color:#4a5568; margin-bottom:24px;">Identify suspicious reviewer behavior patterns by analyzing their review history, fraud rates, and writing patterns</p>
+  
+  <form id="reviewerForm">
+    <label><i class="fas fa-user"></i> Reviewer ID / Username</label>
+    <input type="text" name="reviewer_id" placeholder="example: user123, reviewer_abc, john.doe" required />
+    
+    <div style="margin-top:24px;">
+      <button class="btn" type="submit"><i class="fas fa-search"></i> Analyze Reviewer</button>
+      <button class="btn" type="reset" style="margin-left:12px; background:#718096;"><i class="fas fa-redo"></i> Reset</button>
+    </div>
+  </form>
+</div>
+
+<div class="card" id="loadingCard" style="display:none; text-align:center; padding:48px;">
+  <i class="fas fa-spinner fa-spin" style="font-size:48px; color:#667eea; margin-bottom:16px;"></i>
+  <h3>Analyzing Reviewer...</h3>
+  <p style="color:#4a5568;">Fetching review history and patterns</p>
+</div>
+
+<div class="card" id="reviewerResult" style="display:none;">
+  <h3><i class="fas fa-user-circle"></i> Reviewer Profile Summary</h3>
+  
+  <div class="stats-grid" style="margin:24px 0;">
+    <div class="stat-box">
+      <div class="number" id="revTotal">0</div>
+      <div class="label">Total Reviews</div>
+    </div>
+    <div class="stat-box">
+      <div class="number" style="color:#e53e3e;" id="revSuspicious">0%</div>
+      <div class="label">Fraud Rate</div>
+    </div>
+    <div class="stat-box">
+      <div class="number" style="color:#667eea;" id="revAvgRating">0.0</div>
+      <div class="label">Avg Star Rating</div>
+    </div>
+    <div class="stat-box">
+      <div class="number" id="revRiskLevel" style="color:#48bb78;">LOW</div>
+      <div class="label">Risk Level</div>
+    </div>
+  </div>
+  
+  <h4 style="margin:24px 0 12px; color:#2d3748;"><i class="fas fa-history"></i> Review History</h4>
+  <table id="revTable">
+    <thead>
+      <tr>
+        <th>Review Text</th>
+        <th>Product</th>
+        <th>Fraud Score</th>
+        <th>Status</th>
+      </tr>
+    </thead>
+    <tbody></tbody>
+  </table>
+  
+  <div style="margin-top:24px; text-align:center;">
+    <button class="btn" onclick="document.getElementById('reviewerForm').scrollIntoView({behavior:'smooth'});"><i class="fas fa-plus"></i> Analyze Another</button>
+  </div>
+</div>
+<script>
+const rf = document.getElementById('reviewerForm');
+const loadingCard = document.getElementById('loadingCard');
+const resultCard = document.getElementById('reviewerResult');
+
+rf.addEventListener('submit', async (e)=>{
+  e.preventDefault();
+  
+  const reviewer = rf.reviewer_id.value;
+  
+  // Show loading
+  resultCard.style.display='none';
+  loadingCard.style.display='block';
+  loadingCard.scrollIntoView({behavior:'smooth'});
+  
+  try {
+    const res = await fetch('/api/reviewer-analysis?reviewer_id='+encodeURIComponent(reviewer));
+    const json = await res.json();
+    
+    // Hide loading
+    loadingCard.style.display='none';
+    
+    if(json.error) { 
+      alert('Error: ' + json.error); 
+      return; 
+    }
+    
+    // Show results
+    resultCard.style.display='block';
+    resultCard.scrollIntoView({behavior:'smooth'});
+    
+    // Update stats
+    const total = json.total_reviews || 0;
+    const suspiciousRate = (json.suspicious_rate * 100).toFixed(1);
+    const avgRating = parseFloat(json.avg_rating || 0).toFixed(1);
+    
+    document.getElementById('revTotal').textContent = total;
+    document.getElementById('revSuspicious').textContent = suspiciousRate + '%';
+    document.getElementById('revAvgRating').textContent = avgRating;
+    
+    // Determine risk level
+    const riskEl = document.getElementById('revRiskLevel');
+    if(json.suspicious_rate > 0.6) {
+      riskEl.textContent = 'HIGH';
+      riskEl.style.color = '#e53e3e';
+    } else if(json.suspicious_rate > 0.3) {
+      riskEl.textContent = 'MEDIUM';
+      riskEl.style.color = '#d69e2e';
+    } else {
+      riskEl.textContent = 'LOW';
+      riskEl.style.color = '#38a169';
+    }
+    
+    // Update table
+    const tbody = document.querySelector('#revTable tbody');
+    tbody.innerHTML='';
+    
+    if(json.reviews && json.reviews.length > 0) {
+      json.reviews.forEach(r=>{
+        const text = r.review_text || '';
+        const product = r.product_name || 'Unknown';
+        const score = Math.round((r.fraud_score || 0) * 100);
+        const isSuspicious = r.is_suspicious;
+        
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td>${text.substring(0, 60)}${text.length > 60 ? '...' : ''}</td>
+          <td><strong>${product}</strong></td>
+          <td><strong style="color:${isSuspicious ? '#e53e3e' : '#38a169'};">${score}%</strong></td>
+          <td><span class="badge ${isSuspicious ? 'badge-danger' : 'badge-success'}">${isSuspicious ? 'SUSPICIOUS' : 'LEGITIMATE'}</span></td>
+        `;
+        tbody.appendChild(tr);
+      });
+    } else {
+      tbody.innerHTML = '<tr><td colspan="4" style="text-align:center; color:#718096;">No reviews found for this reviewer</td></tr>';
+    }
+  } catch(err) {
+    loadingCard.style.display='none';
+    alert('Request failed: ' + err.message);
+  }
+});
+</script>
+{% endblock %}

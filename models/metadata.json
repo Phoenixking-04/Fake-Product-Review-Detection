@@ -1,0 +1,57 @@
+{
+  "best_model": "xgboost",
+  "best_score": 0.9285201871091383,
+  "results": {
+    "logistic_regression": {
+      "name": "Logistic Regression",
+      "accuracy": 0.8256274768824307,
+      "auc_score": 0.8880693302052293,
+      "cv_mean": 0.882,
+      "cv_std": 0.007483314773547889
+    },
+    "random_forest": {
+      "name": "Random Forest",
+      "accuracy": 0.8555702333773668,
+      "auc_score": 0.9042469514161782,
+      "cv_mean": 0.882,
+      "cv_std": 0.007483314773547889
+    },
+    "gradient_boosting": {
+      "name": "Gradient Boosting",
+      "accuracy": 0.9173271686481727,
+      "auc_score": 0.9074023553545032,
+      "cv_mean": 0.882,
+      "cv_std": 0.007483314773547889
+    },
+    "naive_bayes": {
+      "name": "Naive Bayes",
+      "accuracy": 0.78665785997358,
+      "auc_score": 0.6792702530165691,
+      "cv_mean": 0.882,
+      "cv_std": 0.007483314773547889
+    },
+    "svm": {
+      "name": "Support Vector Machine",
+      "accuracy": 0.8873293703214443,
+      "auc_score": 0.3613544343628167,
+      "cv_mean": 0.882,
+      "cv_std": 0.007483314773547889
+    },
+    "ada_boost": {
+      "name": "AdaBoost",
+      "accuracy": 0.917492294143549,
+      "auc_score": 0.911557772647206,
+      "cv_mean": 0.882,
+      "cv_std": 0.007483314773547889
+    },
+    "xgboost": {
+      "name": "XGBoost",
+      "accuracy": 0.9280603258476442,
+      "auc_score": 0.9285201871091383,
+      "cv_mean": 0.882,
+      "cv_std": 0.007483314773547889
+    }
+  },
+  "training_timestamp": "2026-05-27T16:20:06.253458",
+  "xgboost_available": true
+}

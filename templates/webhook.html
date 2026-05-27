@@ -1,0 +1,282 @@
+{% extends 'base.html' %}
+{% block title %}Real-time Webhook | Review Monitor{% endblock %}
+{% block content %}
+<div class="breadcrumb-nav">
+  <a href="/" class="back-btn"><i class="fas fa-arrow-left"></i> Back to Dashboard</a>
+</div>
+
+<style>
+.webhook-container {
+    max-width: 1000px;
+    margin: 0 auto;
+}
+        .endpoint-card {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border-radius: 15px;
+            padding: 25px;
+            margin-bottom: 25px;
+        }
+        .code-block {
+            background: #2d3748;
+            color: #68d391;
+            padding: 20px;
+            border-radius: 10px;
+            font-family: 'Courier New', monospace;
+            overflow-x: auto;
+            margin: 15px 0;
+        }
+        .status-indicator {
+            display: inline-block;
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            margin-right: 8px;
+        }
+        .status-active {
+            background: #48bb78;
+        }
+        .test-webhook {
+            background: #f7fafc;
+            padding: 25px;
+            border-radius: 15px;
+            border: 1px solid #e2e8f0;
+            margin: 25px 0;
+        }
+    </style>
+
+    <div class="webhook-container">
+            <h1><i class="fas fa-link"></i> Real-time Webhook Integration</h1>
+            <p class="lead">Configure real-time review monitoring with webhook endpoints</p>
+
+            <div class="endpoint-card">
+                <h3><i class="fas fa-bolt"></i> Webhook Endpoint</h3>
+                <p><span class="status-indicator status-active"></span><strong>Active</strong></p>
+                <div class="code-block">
+                    POST http://localhost:5000/api/webhook/review
+                </div>
+                <p>Send review data to this endpoint for real-time analysis</p>
+            </div>
+
+            <div class="row">
+                <div class="col-md-6">
+                    <div class="card">
+                        <div class="card-header">
+                            <h4><i class="fas fa-code"></i> Request Format</h4>
+                        </div>
+                        <div class="card-body">
+                            <p><strong>Required fields (4):</strong></p>
+                            <div class="code-block">
+{
+  "customer_id": "CUSTOMER_12345",
+  "product_id": "B00ABCD123",
+  "star_rating": 4,
+  "review_text": "This product works great..."
+}
+                            </div>
+                            <p style="margin-top:15px;"><strong>Optional fields:</strong></p>
+                            <div class="code-block">
+{
+  "review_headline": "Great product!",
+  "product_name": "Sample Product",
+  "verified_purchase": true,
+  "marketplace": "US"
+}
+                            </div>
+                            <p style="margin-top:10px; font-size:13px; color:#718096;">
+                                <strong>Validation:</strong> customer_id ≥ 3 chars, product_id ≥ 3 chars, 
+                                review_text ≥ 10 chars, star_rating 1-5
+                            </p>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="col-md-6">
+                    <div class="card">
+                        <div class="card-header">
+                            <h4><i class="fas fa-check-circle"></i> Response Format</h4>
+                        </div>
+                        <div class="card-body">
+                            <div class="code-block">
+{
+  "status": "success",
+  "review_id": "R123456789",
+  "is_suspicious": false,
+  "confidence": 0.92,
+  "ml_scores": {
+    "sentiment": 0.85,
+    "similarity": 0.23,
+    "ensemble": 0.88
+  },
+  "processed_at": "2025-11-29T10:30:00Z"
+}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="test-webhook">
+                <h4><i class="fas fa-flask"></i> Test Webhook</h4>
+                <p>Send a test review to verify webhook integration</p>
+                
+                <form id="webhookTest">
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label class="form-label">Review ID</label>
+                                <input type="text" class="form-control" name="review_id" value="TEST-123" required>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label class="form-label">Product Title</label>
+                                <input type="text" class="form-control" name="product_title" value="Test Product" required>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label class="form-label">Review Text</label>
+                        <textarea class="form-control" name="review_body" rows="3" required>This is a test review to verify the webhook integration is working properly.</textarea>
+                    </div>
+                    
+                    <div class="row">
+                        <div class="col-md-4">
+                            <div class="mb-3">
+                                <label class="form-label">Star Rating</label>
+                                <select class="form-control" name="star_rating" required>
+                                    <option value="5">5 Stars</option>
+                                    <option value="4">4 Stars</option>
+                                    <option value="3">3 Stars</option>
+                                    <option value="2">2 Stars</option>
+                                    <option value="1">1 Star</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="mb-3">
+                                <label class="form-label">Verified Purchase</label>
+                                <select class="form-control" name="verified_purchase">
+                                    <option value="true">Yes</option>
+                                    <option value="false">No</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="mb-3">
+                                <label class="form-label">Marketplace</label>
+                                <select class="form-control" name="marketplace">
+                                    <option value="US">United States</option>
+                                    <option value="UK">United Kingdom</option>
+                                    <option value="DE">Germany</option>
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <button type="submit" class="btn btn-primary">
+                        <i class="fas fa-paper-plane"></i> Send Test Webhook
+                    </button>
+                </form>
+                
+                <div id="webhookResult" class="mt-4"></div>
+            </div>
+
+            <div class="card">
+                <div class="card-header">
+                    <h4><i class="fas fa-info-circle"></i> Integration Guide</h4>
+                </div>
+                <div class="card-body">
+                    <h5>Authentication</h5>
+                    <p>Include JWT token in Authorization header:</p>
+                    <div class="code-block">
+Authorization: Bearer YOUR_JWT_TOKEN
+                    </div>
+                    
+                    <h5>Rate Limits</h5>
+                    <ul>
+                        <li>100 requests per minute per IP</li>
+                        <li>1000 requests per hour per authenticated user</li>
+                    </ul>
+                    
+                    <h5>Error Codes</h5>
+                    <ul>
+                        <li><strong>200</strong> - Success</li>
+                        <li><strong>400</strong> - Invalid request format</li>
+                        <li><strong>401</strong> - Authentication required</li>
+                        <li><strong>429</strong> - Rate limit exceeded</li>
+                        <li><strong>500</strong> - Server error</li>
+                    </ul>
+                </div>
+            </div>
+    </div>
+    <script>
+        // No authentication required for this demo
+        function checkAuth() {
+            return true;
+        }
+
+        function logout() {
+            window.location.href = '/';
+        }
+
+        // Test webhook functionality
+        document.getElementById('webhookTest').addEventListener('submit', async function(e) {
+            e.preventDefault();
+            
+            const formData = new FormData(e.target);
+            const data = {
+                review_id: formData.get('review_id'),
+                product_title: formData.get('product_title'),
+                review_body: formData.get('review_body'),
+                star_rating: parseInt(formData.get('star_rating')),
+                verified_purchase: formData.get('verified_purchase') === 'true',
+                marketplace: formData.get('marketplace'),
+                customer_id: 'TEST-CUSTOMER',
+                product_id: 'TEST-PRODUCT'
+            };
+            
+            const resultDiv = document.getElementById('webhookResult');
+            resultDiv.innerHTML = '<div class="alert alert-info"><i class="fas fa-spinner fa-spin"></i> Sending webhook...</div>';
+            
+            try {
+                const response = await fetch('/api/webhook/review', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify(data)
+                });
+                
+                const result = await response.json();
+                
+                if (response.ok) {
+                    resultDiv.innerHTML = `
+                        <div class="alert alert-success">
+                            <h5><i class="fas fa-check-circle"></i> Webhook Test Success!</h5>
+                            <div class="code-block">${JSON.stringify(result, null, 2)}</div>
+                        </div>
+                    `;
+                } else {
+                    resultDiv.innerHTML = `
+                        <div class="alert alert-danger">
+                            <h5><i class="fas fa-exclamation-triangle"></i> Webhook Test Failed</h5>
+                            <p>${result.error || 'Unknown error occurred'}</p>
+                        </div>
+                    `;
+                }
+            } catch (error) {
+                resultDiv.innerHTML = `
+                    <div class="alert alert-danger">
+                        <h5><i class="fas fa-exclamation-triangle"></i> Connection Error</h5>
+                        <p>${error.message}</p>
+                    </div>
+                `;
+            }
+        });
+
+        // Check auth on page load
+        window.addEventListener('DOMContentLoaded', checkAuth);
+    </script>
+{% endblock %}

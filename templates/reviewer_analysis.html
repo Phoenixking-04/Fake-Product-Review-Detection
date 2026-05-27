@@ -1,0 +1,160 @@
+{% extends 'base.html' %}
+{% block title %}Reviewer Analysis | Review Monitor{% endblock %}
+{% block content %}
+
+<div class="breadcrumb-nav">
+  <a href="/" class="back-btn"><i class="fas fa-arrow-left"></i> Back to Dashboard</a>
+</div>
+
+<div class="page-header">
+  <div>
+    <h2><i class="fas fa-user-check"></i> Reviewer Analysis</h2>
+    <p style="color:#4a5568; margin:0;">Analyze reviewer patterns and suspicious behavior from real data</p>
+  </div>
+  <button class="refresh-btn" onclick="window.location.reload()">
+    <i class="fas fa-sync"></i> Refresh Data
+  </button>
+</div>
+
+<div class="card" style="background:linear-gradient(135deg, #667eea 0%, #764ba2 100%); color:white;">
+  <h3 style="margin:0 0 10px; color:white;\"><i class="fas fa-info-circle\"></i> Detection System</h3>
+  <p style="margin:0; opacity:0.9;">Analysis powered by 7 statistical models + 6 rule-based detection methods for fraud identification</p>
+</div>
+
+<div class="card">
+  <h3><i class="fas fa-users"></i> Reviewer Statistics Overview</h3>
+  <div class="stats-grid">
+    <div class="stat-box">
+      <div class="number">{{ reviewers|length }}</div>
+      <div class="label">Multi-Review Users</div>
+    </div>
+    <div class="stat-box">
+      <div class="number">{{ reviewers|selectattr('suspicious_rate', 'gt', 50)|list|length }}</div>
+      <div class="label">High-Risk Reviewers</div>
+    </div>
+    <div class="stat-box">
+      <div class="number">{{ (reviewers|map(attribute='total_reviews')|sum) if reviewers else 0 }}</div>
+      <div class="label">Total Reviews</div>
+    </div>
+    <div class="stat-box">
+      <div class="number">{{ ((reviewers|map(attribute='verification_rate')|sum / reviewers|length)|round(1)) if reviewers else 0 }}%</div>
+      <div class="label">Avg Verification Rate</div>
+    </div>
+  </div>
+</div>
+
+{% if reviewers %}
+<div class="card">
+  <h3><i class="fas fa-user-times"></i> Suspicious Reviewers (Real Data Analysis)</h3>
+  <p style="color:#4a5568; margin-bottom:20px;">Reviewers with multiple reviews, sorted by suspicious activity rate</p>
+  
+  <table style="width:100%; border-collapse: collapse;">
+    <thead style="background:#f7fafc;">
+      <tr>
+        <th style="padding:12px; text-align:left; border:1px solid #e2e8f0;">Reviewer ID</th>
+        <th style="padding:12px; text-align:center; border:1px solid #e2e8f0;">Total Reviews</th>
+        <th style="padding:12px; text-align:center; border:1px solid #e2e8f0;">Suspicious Count</th>
+        <th style="padding:12px; text-align:center; border:1px solid #e2e8f0;">Suspicious Rate</th>
+        <th style="padding:12px; text-align:center; border:1px solid #e2e8f0;">Verification Rate</th>
+        <th style="padding:12px; text-align:center; border:1px solid #e2e8f0;">Risk Level</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for reviewer in reviewers %}
+      <tr>
+        <td style="padding:12px; border:1px solid #e2e8f0; font-family:monospace; font-size:12px;">
+          {{ reviewer.customer_id[:30] }}{% if reviewer.customer_id|length > 30 %}...{% endif %}
+        </td>
+        <td style="padding:12px; border:1px solid #e2e8f0; text-align:center; font-weight:bold;">
+          {{ reviewer.total_reviews }}
+        </td>
+        <td style="padding:12px; border:1px solid #e2e8f0; text-align:center; color:#e53e3e; font-weight:bold;">
+          {{ reviewer.suspicious_count }}
+        </td>
+        <td style="padding:12px; border:1px solid #e2e8f0; text-align:center;">
+          <span style="background:{% if reviewer.suspicious_rate >= 70 %}#fed7d7{% elif reviewer.suspicious_rate >= 40 %}#feebc8{% elif reviewer.suspicious_rate >= 20 %}#e6fffa{% else %}#f0fff4{% endif %}; 
+                       color:{% if reviewer.suspicious_rate >= 70 %}#c53030{% elif reviewer.suspicious_rate >= 40 %}#c05621{% elif reviewer.suspicious_rate >= 20 %}#2c7a7b{% else %}#22543d{% endif %}; 
+                       padding:4px 8px; border-radius:4px; font-weight:bold; font-size:13px;">
+            {{ reviewer.suspicious_rate }}%
+          </span>
+        </td>
+        <td style="padding:12px; border:1px solid #e2e8f0; text-align:center;">
+          <span style="background:{% if reviewer.verification_rate >= 80 %}#f0fff4{% elif reviewer.verification_rate >= 50 %}#e6fffa{% elif reviewer.verification_rate >= 20 %}#feebc8{% else %}#fed7d7{% endif %}; 
+                       color:{% if reviewer.verification_rate >= 80 %}#22543d{% elif reviewer.verification_rate >= 50 %}#2c7a7b{% elif reviewer.verification_rate >= 20 %}#c05621{% else %}#c53030{% endif %}; 
+                       padding:4px 8px; border-radius:4px; font-weight:bold; font-size:13px;">
+            {{ reviewer.verification_rate }}%
+          </span>
+        </td>
+        <td style="padding:12px; border:1px solid #e2e8f0; text-align:center;">
+          {% if reviewer.suspicious_rate >= 70 %}
+            <span class="badge badge-danger">HIGH RISK</span>
+          {% elif reviewer.suspicious_rate >= 40 %}
+            <span class="badge" style="background:#ed8936; color:white;">MEDIUM RISK</span>
+          {% elif reviewer.suspicious_rate >= 20 %}
+            <span class="badge" style="background:#d69e2e; color:white;">LOW RISK</span>
+          {% else %}
+            <span class="badge badge-success">NORMAL</span>
+          {% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+<div class="card">
+  <h3><i class="fas fa-chart-pie"></i> Reviewer Risk Distribution</h3>
+  <div class="feature-grid">
+    <div class="feature-box" style="background: linear-gradient(135deg, #fed7d7 0%, #feb2b2 100%);">
+      <i class="fas fa-exclamation-triangle" style="color:#c53030;"></i>
+      <h4>High Risk (≥70%)</h4>
+      <p>{{ reviewers|selectattr('suspicious_rate', 'ge', 70)|list|length }} reviewers</p>
+    </div>
+    <div class="feature-box" style="background: linear-gradient(135deg, #feebc8 0%, #fbd38d 100%);">
+      <i class="fas fa-exclamation-circle" style="color:#c05621;"></i>
+      <h4>Medium Risk (40-69%)</h4>
+      <p>{{ reviewers|selectattr('suspicious_rate', 'ge', 40)|selectattr('suspicious_rate', 'lt', 70)|list|length }} reviewers</p>
+    </div>
+    <div class="feature-box" style="background: linear-gradient(135deg, #e6fffa 0%, #b2f5ea 100%);">
+      <i class="fas fa-info-circle" style="color:#2c7a7b;"></i>
+      <h4>Low Risk (20-39%)</h4>
+      <p>{{ reviewers|selectattr('suspicious_rate', 'ge', 20)|selectattr('suspicious_rate', 'lt', 40)|list|length }} reviewers</p>
+    </div>
+    <div class="feature-box" style="background: linear-gradient(135deg, #f0fff4 0%, #c6f6d5 100%);">
+      <i class="fas fa-check-circle" style="color:#22543d;"></i>
+      <h4>Normal (<20%)</h4>
+      <p>{{ reviewers|selectattr('suspicious_rate', 'lt', 20)|list|length }} reviewers</p>
+    </div>
+  </div>
+</div>
+
+{% else %}
+<div class="card">
+  <h3><i class="fas fa-info-circle"></i> No Multi-Review Data Available</h3>
+  <p>No reviewers with multiple reviews found in the current dataset. This analysis requires reviewers who have written more than one review.</p>
+</div>
+{% endif %}
+
+<div class="action-bar">
+  <a href="/" class="btn">
+    <i class="fas fa-home"></i> Back to Dashboard
+  </a>
+  <a href="/metrics-dashboard" class="btn btn-secondary">
+    <i class="fas fa-chart-line"></i> View System Metrics
+  </a>
+  <a href="/reviews" class="btn btn-secondary">
+    <i class="fas fa-database"></i> Browse Reviews
+  </a>
+</div>
+
+<style>
+.feature-grid .feature-box {
+  transition: transform 0.3s, box-shadow 0.3s;
+}
+.feature-grid .feature-box:hover {
+  transform: translateY(-5px);
+  box-shadow: 0 10px 25px rgba(0,0,0,0.15);
+}
+</style>
+
+{% endblock %}

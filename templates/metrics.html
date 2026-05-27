@@ -1,0 +1,529 @@
+{% extends 'base.html' %}
+{% block title %}System Metrics | Review Monitor{% endblock %}
+{% block content %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<div class="breadcrumb-nav">
+  <a href="/" class="back-btn"><i class="fas fa-arrow-left"></i> Back to Dashboard</a>
+</div>
+
+<div class="page-header">
+  <div>
+    <h2><i class="fas fa-chart-line"></i> System Metrics</h2>
+    <p style="color:#4a5568; margin:0;"><span class="real-time-indicator"></span> Real-time monitoring dashboard</p>
+  </div>
+  <button class="refresh-btn" onclick="refreshMetrics()">
+    <i class="fas fa-sync"></i> Refresh Data
+  </button>
+</div>
+
+<style>
+.metric-card {
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    color: white;
+    border-radius: 15px;
+    padding: 25px;
+    text-align: center;
+    margin-bottom: 20px;
+}
+.metric-value {
+    font-size: 2.5em;
+    font-weight: bold;
+    margin: 10px 0;
+}
+.metric-label {
+    font-size: 1.1em;
+    opacity: 0.9;
+}
+.chart-container {
+    background: white;
+    border-radius: 15px;
+    padding: 25px;
+    box-shadow: 0 5px 15px rgba(0,0,0,0.1);
+    margin-bottom: 25px;
+}
+.real-time-indicator {
+    display: inline-block;
+    width: 10px;
+    height: 10px;
+    background: #48bb78;
+    border-radius: 50%;
+    margin-right: 8px;
+    animation: pulse 2s infinite;
+}
+@keyframes pulse {
+    0% { opacity: 1; }
+    50% { opacity: 0.5; }
+    100% { opacity: 1; }
+}
+.prometheus-export {
+    background: #2d3748;
+    color: #68d391;
+    padding: 20px;
+    border-radius: 10px;
+    font-family: 'Courier New', monospace;
+    font-size: 0.9em;
+    max-height: 400px;
+    overflow-y: auto;
+    margin: 20px 0;
+}
+.metrics-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+    gap: 20px;
+    margin-bottom: 30px;
+}
+.chart-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(400px, 1fr));
+    gap: 20px;
+    margin-bottom: 30px;
+}
+</style>
+
+<!-- Real System Metrics -->
+<div class="metrics-grid" id="metricsRow">
+    <div class="metric-card">
+        <div class="metric-value">{{ model_stats.database_total_reviews }}</div>
+        <div class="metric-label">Total Reviews (Database)</div>
+    </div>
+    <div class="metric-card">
+        <div class="metric-value">{{ model_stats.model_system_accuracy }}%</div>
+        <div class="metric-label">System Accuracy (Model)</div>
+    </div>
+    <div class="metric-card">
+        <div class="metric-value">{{ model_stats.model_suspicious_predictions }}</div>
+        <div class="metric-label">Suspicious Predictions (Model)</div>
+    </div>
+    <div class="metric-card">
+        <div class="metric-value">{{ model_stats.trained_on_reviews }}</div>
+        <div class="metric-label">Trained On Reviews (Model)</div>
+    </div>
+    <div class="metric-card">
+        <div class="metric-value">{{ model_stats.ensemble_stats.total_models if model_stats.ensemble_stats else 7 }}</div>
+        <div class="metric-label">Active Models (System)</div>
+    </div>
+    <div class="metric-card" style="background:linear-gradient(135deg, #48bb78 0%, #38a169 100%);">
+        <div class="metric-value">7 + 6</div>
+        <div class="metric-label">Statistical Models + Detection Rules</div>
+    </div>
+</div>
+
+<div class="card" style="background:linear-gradient(135deg, #f7fafc 0%, #edf2f7 100%); border:2px solid #e2e8f0;">
+  <h3 style="margin:0 0 15px;"><i class="fas fa-info-circle"></i> Detection Method Breakdown</h3>
+  <div style="display:grid; grid-template-columns:1fr 1fr; gap:15px;">
+    <div style="padding:15px; background:white; border-radius:8px; border-left:4px solid #667eea;">
+      <div style="font-size:2em; font-weight:bold; color:#667eea;">70%</div>
+      <div style="color:#4a5568; font-weight:500;">Statistical Model Contribution</div>
+      <div style="color:#718096; font-size:0.9em; margin-top:5px;">7-model ensemble prediction</div>
+    </div>
+    <div style="padding:15px; background:white; border-radius:8px; border-left:4px solid #48bb78;">
+      <div style="font-size:2em; font-weight:bold; color:#48bb78;">30%</div>
+      <div style="color:#4a5568; font-weight:500;">Rule-Based Contribution</div>
+      <div style="color:#718096; font-size:0.9em; margin-top:5px;">6 heuristic detection rules</div>
+    </div>
+  </div>
+</div>
+
+<!-- Additional Real Metrics -->
+<div class="metrics-grid">
+    <div class="metric-card" style="background: linear-gradient(135deg, #48bb78 0%, #38a169 100%);">
+        <div class="metric-value">{{ model_stats.model_verification_rate }}%</div>
+        <div class="metric-label">Verification Rate (Model)</div>
+    </div>
+    <div class="metric-card" style="background: linear-gradient(135deg, #ed8936 0%, #dd6b20 100%);">
+        <div class="metric-value">{{ model_stats.model_suspicious_predictions }}</div>
+        <div class="metric-label">Suspicious Predictions (Model)</div>
+    </div>
+    <div class="metric-card" style="background: linear-gradient(135deg, #9f7aea 0%, #805ad5 100%);">
+        <div class="metric-value">{{ model_stats.model_recent_activity }}</div>
+        <div class="metric-label">Reviews (7 days, Model)</div>
+    </div>
+    <div class="metric-card" style="background: linear-gradient(135deg, #4299e1 0%, #3182ce 100%);">
+        <div class="metric-value">{{ model_stats.model_total_reviewers }}</div>
+        <div class="metric-label">Unique Reviewers (Model)</div>
+    </div>
+</div>
+
+<!-- Real Data Charts -->
+<div class="chart-grid">
+    <div class="chart-container">
+        <h4><i class="fas fa-chart-area"></i> Review Distribution by Category</h4>
+        <canvas id="reviewActivityChart"></canvas>
+    </div>
+    <div class="chart-container">
+        <h4><i class="fas fa-shield-alt"></i> Detection Confidence Distribution</h4>
+        <canvas id="confidenceChart"></canvas>
+    </div>
+    <div class="chart-container">
+        <h4><i class="fas fa-chart-line"></i> Statistical Model Performance & Predictions</h4>
+        <p style="font-size:13px; color:#4a5568; margin-bottom:10px;">Shows accuracy (%) and number of suspicious predictions by each model</p>
+        <canvas id="mlPerformanceChart"></canvas>
+    </div>
+    <div class="chart-container">
+        <h4><i class="fas fa-users"></i> Reviewer Analysis</h4>
+        <canvas id="reviewerChart"></canvas>
+    </div>
+</div>
+
+<!-- Analytics Tables -->
+{% if analytics and analytics.suspicious_reviewers %}
+<div class="chart-container">
+    <h4><i class="fas fa-user-times"></i> Top Suspicious Reviewers (Real Data)</h4>
+    <table style="width:100%; border-collapse: collapse; margin-top:15px;">
+        <thead style="background:#f7fafc;">
+            <tr>
+                <th style="padding:12px; text-align:left; border:1px solid #e2e8f0;">Reviewer ID</th>
+                <th style="padding:12px; text-align:center; border:1px solid #e2e8f0;">Total Reviews</th>
+                <th style="padding:12px; text-align:center; border:1px solid #e2e8f0;">Suspicious Count</th>
+                <th style="padding:12px; text-align:center; border:1px solid #e2e8f0;">Suspicious Rate</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for reviewer in analytics.suspicious_reviewers[:10] %}
+            <tr>
+                <td style="padding:12px; border:1px solid #e2e8f0; font-family:monospace;">{{ reviewer.reviewer_id[:20] }}...</td>
+                <td style="padding:12px; border:1px solid #e2e8f0; text-align:center;">{{ reviewer.total_reviews }}</td>
+                <td style="padding:12px; border:1px solid #e2e8f0; text-align:center; color:#e53e3e; font-weight:bold;">{{ reviewer.suspicious_count }}</td>
+                <td style="padding:12px; border:1px solid #e2e8f0; text-align:center;">
+                    <span style="background:{% if reviewer.suspicious_rate > 50 %}#fed7d7{% elif reviewer.suspicious_rate > 25 %}#feebc8{% else %}#f0fff4{% endif %}; 
+                                 color:{% if reviewer.suspicious_rate > 50 %}#c53030{% elif reviewer.suspicious_rate > 25 %}#c05621{% else %}#22543d{% endif %}; 
+                                 padding:4px 8px; border-radius:4px; font-weight:bold;">
+                        {{ reviewer.suspicious_rate }}%
+                    </span>
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endif %}
+
+{% if analytics and analytics.top_products %}
+<div class="chart-container">
+    <h4><i class="fas fa-box"></i> Top Products by Review Volume (Real Data)</h4>
+    <table style="width:100%; border-collapse: collapse; margin-top:15px;">
+        <thead style="background:#f7fafc;">
+            <tr>
+                <th style="padding:12px; text-align:left; border:1px solid #e2e8f0;">Product Name</th>
+                <th style="padding:12px; text-align:center; border:1px solid #e2e8f0;">Review Count</th>
+                <th style="padding:12px; text-align:center; border:1px solid #e2e8f0;">Average Rating</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for product in analytics.top_products[:10] %}
+            <tr>
+                <td style="padding:12px; border:1px solid #e2e8f0;">{{ product.product_name }}</td>
+                <td style="padding:12px; border:1px solid #e2e8f0; text-align:center; font-weight:bold;">{{ product.review_count }}</td>
+                <td style="padding:12px; border:1px solid #e2e8f0; text-align:center;">
+                    <span style="color:#ecc94b;">
+                        {% for i in range(product.avg_rating|int) %}★{% endfor %}
+                        {% if product.avg_rating - product.avg_rating|int >= 0.5 %}☆{% endif %}
+                    </span>
+                    {{ product.avg_rating }}
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endif %}
+
+<!-- Prometheus Export -->
+<div class="card">
+    <h3><i class="fas fa-code"></i> Prometheus Metrics Export</h3>
+    <p style="color:#4a5568; margin-bottom:20px;">Raw metrics in Prometheus format for external monitoring systems</p>
+    <div class="prometheus-export" id="prometheusMetrics">
+        Loading metrics...
+    </div>
+    <div class="action-bar">
+        <button class="btn" onclick="copyMetrics()">
+            <i class="fas fa-copy"></i> Copy to Clipboard
+        </button>
+        <a href="/metrics" class="btn btn-secondary" target="_blank">
+            <i class="fas fa-external-link-alt"></i> Raw Endpoint
+        </a>
+        <a href="/api-docs" class="btn btn-secondary">
+            <i class="fas fa-book"></i> API Docs
+        </a>
+    </div>
+</div>
+
+    <script>
+        // Chart instances
+        let charts = {};
+        
+        // Real data from server
+        const timeSeriesData = {{ time_series|safe }};
+        const modelPerformance = {{ model_performance|safe }};
+        
+        // Initialize charts with real data
+        function initCharts() {
+            // Review Activity Chart (Real Data by Category)
+            const reviewActivityCtx = document.getElementById('reviewActivityChart').getContext('2d');
+            const dates = timeSeriesData.map(d => d.date);
+            const totalReviews = timeSeriesData.map(d => d.total);
+            const suspiciousReviews = timeSeriesData.map(d => d.suspicious);
+            
+            charts.reviewActivity = new Chart(reviewActivityCtx, {
+                type: 'bar',
+                data: {
+                    labels: dates,
+                    datasets: [{
+                        label: 'Total Reviews',
+                        data: totalReviews,
+                        backgroundColor: 'rgba(66, 153, 225, 0.7)',
+                        borderColor: '#4299e1',
+                        borderWidth: 1
+                    }, {
+                        label: 'Suspicious Reviews',
+                        data: suspiciousReviews,
+                        backgroundColor: 'rgba(229, 62, 62, 0.7)',
+                        borderColor: '#e53e3e',
+                        borderWidth: 1
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    scales: {
+                        x: {
+                            title: {
+                                display: true,
+                                text: 'Product Categories'
+                            },
+                            ticks: {
+                                autoSkip: true,
+                                maxRotation: 45,
+                                minRotation: 45
+                            }
+                        },
+                        y: {
+                            beginAtZero: true,
+                            title: {
+                                display: true,
+                                text: 'Number of Reviews'
+                            }
+                        }
+                    },
+                    plugins: {
+                        tooltip: {
+                            mode: 'index',
+                            intersect: false
+                        }
+                    }
+                }
+            });
+
+            // Detection Confidence Chart
+            const confidenceCtx = document.getElementById('confidenceChart').getContext('2d');
+            charts.confidence = new Chart(confidenceCtx, {
+                type: 'doughnut',
+                data: {
+                    labels: ['High Confidence (>80%)', 'Medium Confidence (50-80%)', 'Low Confidence (<50%)'],
+                    datasets: [{
+                        data: [{{ model_stats.model_high_confidence }}, {{ model_stats.model_medium_confidence_detections }}, {{ model_stats.model_total_reviews - model_stats.model_high_confidence - model_stats.model_medium_confidence_detections }}],
+                        backgroundColor: [
+                            '#48bb78',
+                            '#ed8936', 
+                            '#e53e3e'
+                        ]
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    plugins: {
+                        legend: {
+                            position: 'bottom'
+                        }
+                    }
+                }
+            });
+
+            // Real ML Performance Chart with Predictions
+            const mlCtx = document.getElementById('mlPerformanceChart').getContext('2d');
+            const modelNames = Object.keys(modelPerformance);
+            const accuracyData = modelNames.map(name => modelPerformance[name]?.accuracy || 0);
+            const predictionData = modelNames.map(name => modelPerformance[name]?.predictions || 0);
+            
+            charts.mlPerformance = new Chart(mlCtx, {
+                type: 'bar',
+                data: {
+                    labels: modelNames,
+                    datasets: [{
+                        label: 'Accuracy (%)',
+                        data: accuracyData,
+                        backgroundColor: '#667eea',
+                        yAxisID: 'y'
+                    }, {
+                        label: 'Suspicious Predictions',
+                        data: predictionData,
+                        backgroundColor: '#e53e3e',
+                        yAxisID: 'y1'
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    interaction: {
+                        mode: 'index',
+                        intersect: false
+                    },
+                    scales: {
+                        y: {
+                            type: 'linear',
+                            display: true,
+                            position: 'left',
+                            beginAtZero: true,
+                            max: 100,
+                            title: {
+                                display: true,
+                                text: 'Accuracy (%)'
+                            }
+                        },
+                        y1: {
+                            type: 'linear',
+                            display: true,
+                            position: 'right',
+                            beginAtZero: true,
+                            title: {
+                                display: true,
+                                text: 'Predictions Count'
+                            },
+                            grid: {
+                                drawOnChartArea: false
+                            }
+                        }
+                    }
+                }
+            });
+
+            // Reviewer Analysis Chart
+            const reviewerCtx = document.getElementById('reviewerChart').getContext('2d');
+            charts.reviewer = new Chart(reviewerCtx, {
+                type: 'pie',
+                data: {
+                    labels: ['Verified Purchases', 'Unverified Purchases'],
+                    datasets: [{
+                        data: [{{ model_stats.model_verified_purchases }}, {{ model_stats.model_unverified_purchases }}],
+                        backgroundColor: [
+                            '#48bb78',
+                            '#ed8936'
+                        ]
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    plugins: {
+                        legend: {
+                            position: 'bottom'
+                        }
+                    }
+                }
+            });
+        }
+
+        // Update metrics with real data (manual refresh only)
+        async function refreshMetrics() {
+            try {
+                console.log('Manual refresh requested - reloading page');
+                
+                // Show loading indicator
+                const indicator = document.querySelector('.real-time-indicator');
+                if (indicator) {
+                    indicator.style.background = '#ed8936';
+                }
+                
+                // Only reload when user manually clicks refresh
+                window.location.reload();
+                
+            } catch (error) {
+                console.error('Failed to refresh metrics:', error);
+                // Reset indicator
+                const indicator = document.querySelector('.real-time-indicator');
+                if (indicator) {
+                    indicator.style.background = '#e53e3e';
+                }
+            }
+        }
+
+        function updateChartData(chart, label, value) {
+            if (chart.data.labels.length >= 10) {
+                chart.data.labels.shift();
+                chart.data.datasets[0].data.shift();
+            }
+            chart.data.labels.push(label);
+            chart.data.datasets[0].data.push(value);
+            chart.update();
+        }
+
+        async function updatePrometheusMetrics() {
+            try {
+                console.log('Fetching metrics from endpoint');
+                const response = await fetch('/metrics');
+                
+                if (response.ok) {
+                    const metricsText = await response.text();
+                    document.getElementById('prometheusMetrics').textContent = metricsText;
+                    console.log('Metrics loaded successfully');
+                } else {
+                    throw new Error(`HTTP ${response.status}`);
+                }
+            } catch (error) {
+                console.error('Failed to fetch metrics:', error);
+                document.getElementById('prometheusMetrics').textContent = `
+# REAL METRICS FROM DATABASE
+# Error fetching live metrics: ${error.message}
+# Showing current static metrics:
+
+# HELP fake_review_total_reviews Total reviews in database
+# TYPE fake_review_total_reviews gauge
+fake_review_total_reviews {{ model_stats.model_total_reviews }}
+
+# HELP fake_review_suspicious_reviews Suspicious reviews detected
+# TYPE fake_review_suspicious_reviews gauge  
+fake_review_suspicious_reviews {{ model_stats.model_suspicious_predictions }}
+
+# HELP fake_review_system_accuracy ML system accuracy percentage
+# TYPE fake_review_system_accuracy gauge
+fake_review_system_accuracy {{ model_stats.model_system_accuracy }}
+
+# HELP fake_review_verification_rate Verification rate percentage
+# TYPE fake_review_verification_rate gauge
+fake_review_verification_rate {{ model_stats.model_verification_rate }}
+
+# HELP fake_review_processing_time Average processing time in ms
+# TYPE fake_review_processing_time gauge
+fake_review_processing_time {{ model_stats.model_avg_processing_time }}
+
+    // These are actual metrics calculated from the database
+                `;
+            }
+        }
+
+        function copyMetrics() {
+            const metrics = document.getElementById('prometheusMetrics');
+            navigator.clipboard.writeText(metrics.textContent).then(() => {
+                // Show success message
+                const btn = event.target;
+                const originalText = btn.innerHTML;
+                btn.innerHTML = '<i class="fas fa-check"></i> Copied!';
+                btn.classList.replace('btn-secondary', 'btn-success');
+                
+                setTimeout(() => {
+                    btn.innerHTML = originalText;
+                    btn.classList.replace('btn-success', 'btn-secondary');
+                }, 2000);
+            });
+        }
+
+        // Initialize on page load
+        window.addEventListener('DOMContentLoaded', function() {
+            initCharts();
+            updatePrometheusMetrics(); // Only update metrics, don't refresh page
+            
+            // Auto-refresh every 5 minutes instead of 30 seconds
+            setInterval(function() {
+                updatePrometheusMetrics(); // Just update metrics without page reload
+            }, 300000); // 5 minutes
+        });
+    </script>
+{% endblock %}

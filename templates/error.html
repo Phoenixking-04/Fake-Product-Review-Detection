@@ -1,0 +1,24 @@
+{% extends 'base.html' %}
+{% block title %}{{ error }} | Fake Review Monitor{% endblock %}
+{% block content %}
+
+<div class="breadcrumb-nav">
+  <a href="/" class="back-btn"><i class="fas fa-arrow-left"></i> Back to Dashboard</a>
+</div>
+
+<div class="card" style="text-align:center; padding:60px 40px;">
+  <i class="fas fa-exclamation-circle" style="font-size:72px; color:#e53e3e; margin-bottom:20px;"></i>
+  <h2 style="color:#2d3748; margin-bottom:16px;">{{ error }}</h2>
+  <p style="color:#4a5568; font-size:16px; margin-bottom:32px;">{{ message }}</p>
+  
+  <div class="action-bar" style="justify-content:center;">
+    <a href="/" class="btn">
+      <i class="fas fa-home"></i> Go to Dashboard
+    </a>
+    <a href="javascript:history.back()" class="btn btn-secondary">
+      <i class="fas fa-arrow-left"></i> Go Back
+    </a>
+  </div>
+</div>
+
+{% endblock %}

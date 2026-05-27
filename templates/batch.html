@@ -1,0 +1,180 @@
+{% extends 'base.html' %}
+{% block title %}Batch Analysis | Fake Review Monitor{% endblock %}
+{% block content %}
+<div class="breadcrumb-nav">
+  <a href="/" class="back-btn"><i class="fas fa-arrow-left"></i> Back to Dashboard</a>
+</div>
+
+<div class="card">
+  <h2><i class="fas fa-file-upload"></i> Batch CSV Analysis</h2>
+  <p style="color:#4a5568; margin-bottom:24px;">Upload a CSV file containing multiple reviews for batch processing and fraud detection</p>
+  
+  <div style="background:#edf2f7; padding:16px; border-radius:8px; margin-bottom:24px;">
+    <h4 style="margin-bottom:8px; color:#2d3748; font-size:14px;"><i class="fas fa-info-circle"></i> CSV Format Requirements</h4>
+    <ul style="font-size:13px; color:#4a5568; line-height:1.8;">
+      <li><strong>Required columns (4):</strong> <code>customer_id</code>, <code>product_id</code>, <code>star_rating</code>, <code>review_text</code></li>
+      <li><strong>Validation:</strong> customer_id ≥ 3 chars, product_id ≥ 3 chars, review_text ≥ 10 chars, star_rating 1-5</li>
+      <li>Optional columns: product_name, marketplace, verified_purchase, review_headline</li>
+      <li>Maximum file size: 10 MB (~50,000 reviews)</li>
+      <li>Processing time: ~2-5 minutes for 1000 reviews</li>
+      <li><strong>All valid reviews will be saved to database</strong></li>
+    </ul>
+  </div>
+  
+  <form id="batchForm" enctype="multipart/form-data">
+    <label><i class="fas fa-file-csv"></i> CSV File</label>
+    <input type="file" name="file" accept=".csv" required style="padding:16px; cursor:pointer;" />
+    
+    <label><i class="fas fa-layer-group"></i> Batch Size (rows per chunk)</label>
+    <input type="number" name="batch_size" value="500" min="100" max="2000" />
+    
+    <div style="margin-top:24px;">
+      <button class="btn" type="submit"><i class="fas fa-rocket"></i> Start Batch Analysis</button>
+      <button class="btn" type="reset" style="margin-left:12px; background:#718096;"><i class="fas fa-redo"></i> Reset</button>
+    </div>
+  </form>
+</div>
+
+<div class="card" id="progressCard" style="display:none;">
+  <h3><i class="fas fa-tasks"></i> Processing Status</h3>
+  <div style="margin:24px 0;">
+    <div style="display:flex; justify-content:space-between; margin-bottom:8px;">
+      <span style="font-weight:600; color:#2d3748;">Progress: <span id="progressPercent">0%</span></span>
+      <span style="color:#4a5568;"><span id="progressCount">0</span> / <span id="totalCount">0</span> reviews</span>
+    </div>
+    <div style="width:100%; background:#e2e8f0; height:12px; border-radius:6px; overflow:hidden;">
+      <div id="progressBar" style="width:0%; background:linear-gradient(90deg, #667eea, #764ba2); height:100%; transition:width 0.5s;"></div>
+    </div>
+  </div>
+  <p style="color:#4a5568; text-align:center; margin-top:16px;">
+    <i class="fas fa-spinner fa-spin"></i> Analyzing reviews with 7-model ensemble...
+  </p>
+</div>
+
+<div class="card" id="batchResult" style="display:none;">
+  <h3><i class="fas fa-check-circle" style="color:#38a169;"></i> Batch Analysis Complete</h3>
+  
+  <div class="stats-grid" style="margin:24px 0;">
+    <div class="stat-box">
+      <div class="number" id="totalProcessed">0</div>
+      <div class="label">Total Processed</div>
+    </div>
+    <div class="stat-box">
+      <div class="number" style="color:#e53e3e;" id="suspiciousCount">0</div>
+      <div class="label">Suspicious</div>
+    </div>
+    <div class="stat-box">
+      <div class="number" style="color:#38a169;" id="legitimateCount">0</div>
+      <div class="label">Legitimate</div>
+    </div>
+    <div class="stat-box">
+      <div class="number" style="color:#667eea;" id="avgFraud">0%</div>
+      <div class="label">Fraud Rate</div>
+    </div>
+  </div>
+  
+  <div style="margin-top:24px; text-align:center;">
+    <button class="btn" onclick="location.reload();"><i class="fas fa-plus"></i> Process Another File</button>
+    <button class="btn btn-secondary" style="margin-left:12px;" onclick="downloadResults();"><i class="fas fa-download"></i> Download Results</button>
+  </div>
+</div>
+<script>
+let currentJobId = null;
+
+const bf = document.getElementById('batchForm');
+const progressCard = document.getElementById('progressCard');
+const resultCard = document.getElementById('batchResult');
+
+bf.addEventListener('submit', async (e)=>{
+  e.preventDefault();
+  
+  const fd = new FormData(bf);
+  
+  try {
+    const res = await fetch('/api/batch-analyze', {method:'POST', body:fd});
+    const json = await res.json();
+    
+    if(json.job_id) {
+      currentJobId = json.job_id;
+      
+      // Check if already completed (synchronous processing)
+      if(json.status === 'COMPLETED' && json.total_reviews) {
+        // Show results immediately
+        resultCard.style.display='block';
+        resultCard.scrollIntoView({behavior:'smooth'});
+        
+        const total = json.total_reviews || 0;
+        const suspicious = json.suspicious_count || 0;
+        const legitimate = total - suspicious;
+        const fraudRate = json.summary ? json.summary.fraud_rate : ((suspicious / total)*100).toFixed(1);
+        
+        document.getElementById('totalProcessed').textContent = total;
+        document.getElementById('suspiciousCount').textContent = suspicious;
+        document.getElementById('legitimateCount').textContent = legitimate;
+        document.getElementById('avgFraud').textContent = fraudRate + '%';
+        return;
+      }
+      
+      // Show progress card for async processing
+      progressCard.style.display='block';
+      progressCard.scrollIntoView({behavior:'smooth'});
+      resultCard.style.display='none';
+      
+      // Poll status
+      const poll = setInterval(async ()=>{
+        try {
+          const r = await fetch(`/api/batch-job/${currentJobId}`);
+          const s = await r.json();
+          
+          // Update progress
+          if(s.total_reviews && s.processed_reviews !== undefined) {
+            const percent = (s.processed_reviews / s.total_reviews * 100).toFixed(0);
+            document.getElementById('progressPercent').textContent = percent + '%';
+            document.getElementById('progressCount').textContent = s.processed_reviews;
+            document.getElementById('totalCount').textContent = s.total_reviews;
+            document.getElementById('progressBar').style.width = percent + '%';
+          }
+          
+          if(s.status === 'COMPLETED' || s.status === 'completed') {
+            clearInterval(poll);
+            
+            // Hide progress, show results
+            progressCard.style.display='none';
+            resultCard.style.display='block';
+            resultCard.scrollIntoView({behavior:'smooth'});
+            
+            const total = s.total_reviews || 0;
+            const suspicious = s.suspicious_count || 0;
+            const legitimate = total - suspicious;
+            const fraudRate = total > 0 ? ((suspicious / total)*100).toFixed(1) : '0.0';
+            
+            document.getElementById('totalProcessed').textContent = total;
+            document.getElementById('suspiciousCount').textContent = suspicious;
+            document.getElementById('legitimateCount').textContent = legitimate;
+            document.getElementById('avgFraud').textContent = fraudRate + '%';
+          } else if(s.status === 'FAILED' || s.status === 'failed') {
+            clearInterval(poll);
+            progressCard.style.display='none';
+            alert('Batch processing failed: ' + (s.error || 'Unknown error'));
+          }
+        } catch(err) {
+          console.error('Polling error:', err);
+        }
+      }, 1500);
+    } else {
+      alert('Failed to start batch job: ' + (json.error || 'Unknown error'));
+    }
+  } catch(err) {
+    alert('Request failed: ' + err.message);
+  }
+});
+
+function downloadResults() {
+  if(currentJobId) {
+    window.location.href = `/api/batch-job/${currentJobId}/download`;
+  } else {
+    alert('No results available for download');
+  }
+}
+</script>
+{% endblock %}

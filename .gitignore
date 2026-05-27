@@ -1,0 +1,19 @@
+/.venv/
+/.vscode/
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+env/
+venv/
+/.pytest_cache/
+.mypy_cache/
+.Python
+*.egg-info/
+dist/
+build/
+"Code file"/.venv/
+"Code file"/.git.backup/
+.git.backup/
+data/reviews.db
+*.db

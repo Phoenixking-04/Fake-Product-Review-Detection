@@ -1,0 +1,335 @@
+{% extends 'base.html' %}
+{% block title %}Analyze Review | Fraud Detection{% endblock %}
+{% block content %}
+<div class="breadcrumb-nav">
+  <a href="/" class="back-btn"><i class="fas fa-arrow-left"></i> Back to Dashboard</a>
+</div>
+
+<div class="card" style="background:linear-gradient(135deg, #f7fafc 0%, #edf2f7 100%); border:2px solid #e2e8f0;">
+  <h3 style="margin:0 0 10px;"><i class="fas fa-info-circle"></i> Detection Capabilities</h3>
+  <p style="color:#4a5568; margin-bottom:15px;">Our hybrid system combines 7 statistical models with 6 rule-based detection methods</p>
+  <div style="display:grid; grid-template-columns:1fr 1fr; gap:15px; font-size:0.95em;">
+    <div style="padding:12px; background:white; border-radius:6px; border-left:3px solid #667eea;">
+      <strong style="color:#667eea;"><i class="fas fa-chart-line"></i> Statistical Models:</strong> XGBoost, Gradient Boosting, Random Forest, AdaBoost, Logistic Regression, SVM, Naive Bayes
+    </div>
+    <div style="padding:12px; background:white; border-radius:6px; border-left:3px solid #48bb78;">
+      <strong style="color:#48bb78;"><i class="fas fa-shield-alt"></i> Detection Rules:</strong> Dual Sentiment, Content Similarity, Alarming Tone, Personal Story, LSA Analysis, Quality Check
+    </div>
+  </div>
+</div>
+
+<div class="card">
+  <h2><i class="fas fa-microscope"></i> Single Review Analysis</h2>
+  <p style="color:#4a5568; margin-bottom:24px;">Submit a product review for fraud detection analysis</p>
+  <form id="analyzeForm">
+    <label><i class="fas fa-box"></i> Product Name</label>
+    <input type="text" name="product_name" placeholder="e.g., Wireless Bluetooth Headphones" required />
+    
+    <label><i class="fas fa-comment-alt"></i> Review Text</label>
+    <textarea name="review_text" rows="6" placeholder="Paste the review text here for analysis..." required></textarea>
+    
+    <label><i class="fas fa-star"></i> Star Rating</label>
+    <select name="star_rating">
+      <option value="5">5 Stars - Excellent</option>
+      <option value="4">4 Stars - Good</option>
+      <option value="3" selected>3 Stars - Average</option>
+      <option value="2">2 Stars - Poor</option>
+      <option value="1">1 Star - Terrible</option>
+    </select>
+    
+    <div style="margin-top:24px;">
+      <button class="btn" type="submit"><i class="fas fa-play-circle"></i> Run Analysis</button>
+      <button class="btn" type="reset" style="margin-left:12px; background:#718096;"><i class="fas fa-redo"></i> Reset</button>
+      <a href="/batch" class="btn btn-secondary" style="margin-left:12px;"><i class="fas fa-file-upload"></i> Batch Analysis</a>
+    </div>
+  </form>
+</div>
+
+<div class="card" id="loadingCard" style="display:none; text-align:center; padding:48px;">
+  <i class="fas fa-spinner fa-spin" style="font-size:48px; color:#667eea; margin-bottom:16px;"></i>
+  <h3>Analyzing Review...</h3>
+  <p style="color:#4a5568;">Processing review content</p>
+</div>
+
+<div class="card" id="resultCard" style="display:none;">
+  <h3><i class="fas fa-chart-pie"></i> Analysis Results</h3>
+  
+  <!-- Review Information Section -->
+  <div style="background:#f8f9fa; border-radius:8px; padding:20px; margin-bottom:24px;">
+    <h4 style="margin:0 0 16px; color:#2d3748; border-bottom:2px solid #e2e8f0; padding-bottom:8px;">
+      <i class="fas fa-info-circle"></i> Review Information
+    </h4>
+    <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px; font-size:0.95em;">
+      <div>
+        <strong style="color:#4a5568;">Product Name:</strong><br>
+        <span id="reviewProductName" style="color:#2d3748;">-</span>
+      </div>
+      <div>
+        <strong style="color:#4a5568;">Star Rating:</strong><br>
+        <span id="reviewStarRating" style="color:#f6ad55;">-</span>
+      </div>
+      <div style="grid-column: span 2;">
+        <strong style="color:#4a5568;">Review Text:</strong><br>
+        <div id="reviewTextDisplay" style="color:#2d3748; max-height:200px; overflow-y:auto; background:white; padding:12px; border-radius:4px; margin-top:8px; line-height:1.6;">-</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Fraud Detection Analysis Section -->
+  <div style="background:linear-gradient(135deg, #667eea 0%, #764ba2 100%); border-radius:8px; padding:20px; margin-bottom:24px; color:white;">
+    <h4 style="margin:0 0 16px; border-bottom:2px solid rgba(255,255,255,0.3); padding-bottom:8px;">
+      <i class="fas fa-shield-alt"></i> Fraud Detection Analysis
+    </h4>
+    <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:16px;">
+      <div style="text-align:center; background:rgba(255,255,255,0.1); padding:16px; border-radius:6px;">
+        <div style="font-size:14px; opacity:0.9; margin-bottom:8px;">Overall Fraud Score</div>
+        <div id="fraudScore" style="font-size:32px; font-weight:bold;">-</div>
+      </div>
+      <div style="text-align:center; background:rgba(255,255,255,0.1); padding:16px; border-radius:6px;">
+        <div style="font-size:14px; opacity:0.9; margin-bottom:8px;">Confidence</div>
+        <div id="confidence" style="font-size:32px; font-weight:bold;">-</div>
+      </div>
+      <div style="text-align:center; background:rgba(255,255,255,0.1); padding:16px; border-radius:6px;">
+        <div style="font-size:14px; opacity:0.9; margin-bottom:8px;">Classification</div>
+        <div id="fraudStatus" style="font-size:20px; font-weight:bold;">-</div>
+      </div>
+    </div>
+    <div id="fraudReason" style="margin-top:16px; padding:12px; background:rgba(255,255,255,0.15); border-radius:6px; font-size:0.95em;">
+      <strong><i class="fas fa-exclamation-circle"></i> Why flagged:</strong>
+      <div id="fraudReasonText" style="margin-top:8px; line-height:1.6;">Analysis in progress...</div>
+    </div>
+  </div>
+
+  <!-- Individual Model Predictions -->
+  <div style="margin-bottom:24px;">
+    <h4 style="margin:0 0 12px; color:#2d3748;"><i class="fas fa-robot"></i> Individual Model Predictions</h4>
+    <p style="color:#718096; font-size:0.9em; margin-bottom:16px;">* Scores represent each model's confidence that this review is fraudulent</p>
+    <div id="modelGrid" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(200px, 1fr)); gap:12px;"></div>
+  </div>
+
+  <!-- Risk Level -->
+  <div id="riskLevelSection" style="text-align:center; margin-bottom:24px;">
+    <h4 style="margin:0 0 12px; color:#2d3748;"><i class="fas fa-exclamation-triangle"></i> Risk Level</h4>
+    <div id="riskLevel" style="display:inline-block; padding:12px 32px; border-radius:8px; font-size:20px; font-weight:bold;">-</div>
+  </div>
+  
+  <!-- Rule-Based Detection -->
+  <div style="margin-bottom:24px;">
+    <h4 style="margin:0 0 12px; color:#2d3748;"><i class="fas fa-shield-alt"></i> Rule-Based Detection</h4>
+    <div id="ruleViolations"></div>
+  </div>
+
+  <!-- Enhanced Analytics -->
+  <div style="background:#f8f9fa; border-radius:8px; padding:20px; margin-bottom:24px;">
+    <h4 style="margin:0 0 16px; color:#2d3748; border-bottom:2px solid #e2e8f0; padding-bottom:8px;">
+      <i class="fas fa-chart-line"></i> Enhanced Review Analytics
+    </h4>
+    <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px; font-size:0.95em;">
+      <div>
+        <strong style="color:#4a5568;">Text Length:</strong><br>
+        <span id="textLength" style="color:#2d3748;">-</span>
+      </div>
+      <div>
+        <strong style="color:#4a5568;">Detection Method:</strong><br>
+        <span id="detectionMethod" style="color:#2d3748;">Hybrid (ML + Rules)</span>
+      </div>
+      <div>
+        <strong style="color:#4a5568;">ML Contribution:</strong><br>
+        <span id="mlContribution" style="color:#2d3748;">-</span>
+      </div>
+      <div>
+        <strong style="color:#4a5568;">Rules Contribution:</strong><br>
+        <span id="rulesContribution" style="color:#2d3748;">-</span>
+      </div>
+    </div>
+  </div>
+  
+  <!-- Actions -->
+  <div style="margin-top:24px; text-align:center; border-top:2px solid #e2e8f0; padding-top:20px;">
+    <h4 style="margin:0 0 16px; color:#2d3748;"><i class="fas fa-tasks"></i> Actions</h4>
+    <button class="btn" onclick="document.getElementById('analyzeForm').scrollIntoView({behavior:'smooth'});"><i class="fas fa-redo"></i> Analyze Another Review</button>
+    <a href="/batch" class="btn btn-secondary" style="margin-left:12px;"><i class="fas fa-file-upload"></i> Batch Upload</a>
+    <a href="/reviews" class="btn" style="margin-left:12px; background:#48bb78;"><i class="fas fa-database"></i> View All Reviews</a>
+  </div>
+</div>
+
+<script>
+const form = document.getElementById('analyzeForm');
+const loadingCard = document.getElementById('loadingCard');
+const resultCard = document.getElementById('resultCard');
+
+const modelInfo = {
+  'phase1_sentiment': ['Sentiment Analysis', 'Logistic Regression'],
+  'phase1_similarity': ['Similarity Detection', 'TF-IDF Cosine'],
+  'phase1_lsa': ['Meaningfulness', 'Truncated SVD'],
+  'phase2_ensemble': ['Voting Ensemble', 'LR+NB+RF'],
+  'phase3_svm': ['Support Vector', 'Linear SVM'],
+  'phase3_xgboost': ['Gradient Boosting', 'XGBoost'],
+  'phase3_stacking': ['Stacking Meta', 'LR→LR']
+};
+
+form.addEventListener('submit', async (e)=>{
+  e.preventDefault();
+  
+  // Show loading
+  resultCard.style.display='none';
+  loadingCard.style.display='block';
+  loadingCard.scrollIntoView({behavior:'smooth'});
+  
+  const data = {
+    product_name: form.product_name.value,
+    review_text: form.review_text.value,
+    star_rating: parseInt(form.star_rating.value)
+  };
+  
+  try {
+    const res = await fetch('/analyze', {
+      method:'POST', 
+      headers:{'Content-Type':'application/x-www-form-urlencoded'}, 
+      body: new URLSearchParams(data)
+    });
+    const json = await res.json();
+    
+    // Debug: Log the response
+    console.log('Analysis Response:', json);
+    console.log('Models:', json.models);
+    console.log('Rule Violations:', json.rule_violations);
+    
+    // Hide loading
+    loadingCard.style.display='none';
+    resultCard.style.display='block';
+    resultCard.scrollIntoView({behavior:'smooth'});
+    
+    // Populate Review Information
+    document.getElementById('reviewProductName').textContent = data.product_name;
+    const stars = '★'.repeat(data.star_rating) + '☆'.repeat(5 - data.star_rating);
+    document.getElementById('reviewStarRating').innerHTML = `${stars} (${data.star_rating}/5)`;
+    document.getElementById('reviewTextDisplay').textContent = data.review_text;
+    
+    // Update fraud scores with colors
+    const fraudScore = (json.fraud_score * 100).toFixed(0);
+    document.getElementById('fraudScore').textContent = fraudScore + '%';
+    document.getElementById('fraudScore').style.color = json.fraud_score >= 0.7 ? '#e53e3e' : json.fraud_score >= 0.4 ? '#f6ad55' : '#48bb78';
+    
+    const confidence = (json.confidence * 100).toFixed(0);
+    document.getElementById('confidence').textContent = confidence + '%';
+    document.getElementById('confidence').style.color = '#ffffff';
+    
+    // Classification with icon
+    let classIcon = '';
+    if (json.classification === 'Fraudulent') {
+      classIcon = '⚠️ ';
+      document.getElementById('fraudStatus').style.color = '#e53e3e';
+    } else if (json.classification === 'Suspicious') {
+      classIcon = '⚡ ';
+      document.getElementById('fraudStatus').style.color = '#f6ad55';
+    } else {
+      classIcon = '✓ ';
+      document.getElementById('fraudStatus').style.color = '#48bb78';
+    }
+    document.getElementById('fraudStatus').innerHTML = classIcon + json.classification.toUpperCase();
+    
+    // Build fraud reason text
+    let reasonText = '';
+    const modelCount = Object.keys(json.models || {}).length;
+    const suspiciousCount = Object.values(json.models || {}).filter(p => p > 0.5).length;
+    
+    if (json.fraud_score >= 0.7) {
+      reasonText = `High fraud score (${fraudScore}%) - Multiple detection models identified fraud patterns<br>`;
+      reasonText += `${suspiciousCount} out of ${modelCount} models flagged as suspicious<br>`;
+    } else if (json.fraud_score >= 0.4) {
+      reasonText = `Moderate fraud score (${fraudScore}%) - Some fraud indicators detected<br>`;
+      reasonText += `${suspiciousCount} out of ${modelCount} models flagged as suspicious<br>`;
+    } else {
+      reasonText = `Low fraud score (${fraudScore}%) - Review appears legitimate<br>`;
+      reasonText += `Only ${suspiciousCount} out of ${modelCount} models flagged concerns<br>`;
+    }
+    
+    reasonText += `Ensemble of 7 statistical models (XGBoost, Gradient Boosting, Random Forest, etc.) analyzed text patterns, sentiment, and behavioral indicators<br>`;
+    reasonText += `Fraud detection system confidence: ${confidence}%`;
+    
+    document.getElementById('fraudReasonText').innerHTML = reasonText;
+    
+    // Update model grid with individual predictions
+    const modelGrid = document.getElementById('modelGrid');
+    modelGrid.innerHTML = '';
+    
+    const modelNameMap = {
+      'xgboost': 'XGBoost',
+      'gradient_boosting': 'Gradient Boosting',
+      'adaboost': 'AdaBoost',
+      'random_forest': 'Random Forest',
+      'logistic_regression': 'Logistic Regression',
+      'svm': 'SVM',
+      'naive_bayes': 'Naive Bayes'
+    };
+    
+    // Sort models by score descending
+    const sortedModels = Object.entries(json.models || {}).sort((a, b) => b[1] - a[1]);
+    
+    sortedModels.forEach(([key, value]) => {
+      const name = modelNameMap[key] || key;
+      const score = (value * 100).toFixed(0);
+      const barWidth = value * 100;
+      
+      // Color based on score
+      let color = '#48bb78'; // green
+      if (value >= 0.7) color = '#e53e3e'; // red
+      else if (value >= 0.4) color = '#f6ad55'; // orange
+      
+      const modelCard = document.createElement('div');
+      modelCard.style.cssText = 'background:white; border:2px solid #e2e8f0; border-radius:6px; padding:12px; text-align:center;';
+      modelCard.innerHTML = `
+        <div style="font-weight:bold; color:#2d3748; margin-bottom:8px;">${name}:</div>
+        <div style="font-size:24px; font-weight:bold; color:${color}; margin-bottom:8px;">${score}%</div>
+        <div style="width:100%; background:#e2e8f0; height:6px; border-radius:3px; overflow:hidden;">
+          <div style="width:${barWidth}%; background:${color}; height:100%; transition:width 0.3s;"></div>
+        </div>
+      `;
+      modelGrid.appendChild(modelCard);
+    });
+    
+    // Update risk level
+    const riskLevel = document.getElementById('riskLevel');
+    if (json.fraud_score >= 0.7) {
+      riskLevel.textContent = '🔴 HIGH RISK';
+      riskLevel.style.cssText = 'display:inline-block; padding:12px 32px; border-radius:8px; font-size:20px; font-weight:bold; background:#fed7d7; color:#c53030; border:2px solid #fc8181;';
+    } else if (json.fraud_score >= 0.4) {
+      riskLevel.textContent = '🟡 MEDIUM RISK';
+      riskLevel.style.cssText = 'display:inline-block; padding:12px 32px; border-radius:8px; font-size:20px; font-weight:bold; background:#fef3c7; color:#d97706; border:2px solid #fbbf24;';
+    } else {
+      riskLevel.textContent = '🟢 LOW RISK';
+      riskLevel.style.cssText = 'display:inline-block; padding:12px 32px; border-radius:8px; font-size:20px; font-weight:bold; background:#d1fae5; color:#059669; border:2px solid #34d399;';
+    }
+    
+    // Display rule violations
+    const ruleDiv = document.getElementById('ruleViolations');
+    const violations = json.rule_violations || [];
+    
+    if (violations.length > 0) {
+      let html = '<div style="background:#fff3cd; border-left:4px solid #ffc107; padding:16px; border-radius:4px;">';
+      html += '<strong style="color:#856404;"><i class="fas fa-exclamation-triangle"></i> Rule Violations Detected:</strong>';
+      html += '<ul style="margin:8px 0 0 20px; color:#856404;">';
+      violations.forEach(v => {
+        html += `<li><strong>${v.rule}:</strong> ${v.description}</li>`;
+      });
+      html += '</ul>';
+      html += `<p style="margin-top:12px; color:#856404;"><strong>Rule-based Score:</strong> ${(json.rule_suspicion_score * 100).toFixed(1)}%</p>`;
+      html += '</div>';
+      ruleDiv.innerHTML = html;
+    } else {
+      ruleDiv.innerHTML = '<div style="background:#d4edda; border-left:4px solid #28a745; padding:16px; border-radius:4px; color:#155724;"><i class="fas fa-check-circle"></i> <strong>No rule violations detected</strong> - Review passed all 6 rule-based detection checks</div>';
+    }
+    
+    // Enhanced Analytics
+    document.getElementById('textLength').textContent = `${data.review_text.length} characters`;
+    document.getElementById('detectionMethod').textContent = 'Hybrid (ML + Rules)';
+    document.getElementById('mlContribution').innerHTML = `<strong>${(json.ml_fraud_probability * 100).toFixed(1)}%</strong> (70% weight)`;
+    document.getElementById('rulesContribution').innerHTML = `<strong>${(json.rule_suspicion_score * 100).toFixed(1)}%</strong> (30% weight)`;
+  } catch(err) {
+    loadingCard.style.display='none';
+    alert('Analysis failed: ' + err.message);
+  }
+});
+</script>
+{% endblock %}

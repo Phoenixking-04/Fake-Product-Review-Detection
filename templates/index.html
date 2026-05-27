@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Fraud Detection System - Phase 3 Architecture</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background: #f5f5f5; }
+        .header { background: #2c3e50; color: white; padding: 1rem 0; }
+        .container { max-width: 1200px; margin: 0 auto; padding: 0 20px; }
+        .nav { display: flex; justify-content: space-between; align-items: center; }
+        .logo { font-size: 1.5rem; font-weight: bold; }
+        .nav-links { display: flex; list-style: none; gap: 2rem; }
+        .nav-links a { color: white; text-decoration: none; padding: 0.5rem 1rem; border-radius: 4px; }
+        .nav-links a:hover { background: #34495e; }
+        .main { padding: 2rem 0; }
+        .dashboard { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 2rem; margin-bottom: 2rem; }
+        .card { background: white; padding: 2rem; border-radius: 8px; box-shadow: 0 2px 10px rgba(0,0,0,0.1); }
+        .card h3 { color: #2c3e50; margin-bottom: 1rem; }
+        .stat { font-size: 2rem; font-weight: bold; color: #3498db; }
+        .status { display: inline-block; padding: 0.3rem 0.8rem; border-radius: 20px; font-size: 0.9rem; font-weight: bold; }
+        .status.online { background: #e8f5e8; color: #27ae60; }
+        .status.loading { background: #fef9e7; color: #f39c12; }
+        .features { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 1.5rem; }
+        .feature { background: white; padding: 1.5rem; border-radius: 8px; box-shadow: 0 2px 5px rgba(0,0,0,0.1); }
+        .feature h4 { color: #2c3e50; margin-bottom: 0.5rem; }
+        .feature p { color: #666; line-height: 1.4; }
+        .auth-section { background: white; padding: 2rem; border-radius: 8px; margin-bottom: 2rem; }
+        .btn { background: #3498db; color: white; padding: 0.7rem 1.5rem; border: none; border-radius: 4px; cursor: pointer; text-decoration: none; display: inline-block; }
+        .btn:hover { background: #2980b9; }
+        .btn-success { background: #27ae60; }
+        .btn-success:hover { background: #219a52; }
+        .footer { background: #34495e; color: white; text-align: center; padding: 1rem; margin-top: 3rem; }
+    </style>
+</head>
+<body>
+    <header class="header">
+        <div class="container">
+            <nav class="nav">
+                <div class="logo">Fraud Detection System</div>
+                <ul class="nav-links">
+                    <li><a href="/">Dashboard</a></li>
+                    <li><a href="/analyze">Analyze Review</a></li>
+                    <li><a href="/dashboard">Analytics</a></li>
+                    <li><a href="/models">Statistical Models</a></li>
+                </ul>
+            </nav>
+        </div>
+    </header>
+
+    <main class="main">
+        <div class="container">
+            <div class="dashboard">
+                <div class="card">
+                    <h3>System Status</h3>
+                    <div class="stat">{{ stats.system_status }}</div>
+                    <span class="status {{ 'online' if stats.system_status == 'Online' else 'loading' }}">
+                        {{ stats.system_status }}
+                    </span>
+                </div>
+                
+                <div class="card">
+                    <h3>Total Reviews</h3>
+                    <div class="stat">{{ "{:,}".format(stats.total_reviews) }}</div>
+                    <p>Reviews processed and analyzed</p>
+                </div>
+                
+            <div class="card">
+                <h3>Statistical Models</h3>
+                <div class="stat">{{ stats.models_trained }}</div>
+                <p>Trained statistical models</p>
+            </div>
+        </div>
+
+        <!-- Real-time Model Performance Metrics -->
+        {% if model_stats.ensemble_stats and model_stats.ensemble_stats.total_models > 0 %}
+        <div class="card" style="grid-column: 1 / -1; margin-bottom: 1rem; background: linear-gradient(135deg, #f0f9ff 0%, #e0f2fe 100%); border: 2px solid #0ea5e9;">
+            <div style="background: #0284c7; color: white; padding: 10px 15px; border-radius: 6px; margin-bottom: 15px;">
+                <strong><i class="fas fa-info-circle"></i> Real-Time Data Sources:</strong>
+                Database contains {{ "{:,}".format(model_stats.database_total_reviews) }} total reviews | 
+                Model trained on {{ "{:,}".format(model_stats.trained_on_reviews) }} reviews | 
+                {{ "{:,}".format(model_stats.new_reviews_pending) }} new reviews pending
+            </div>
+            <h3>Real-Time Model Performance</h3>
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1rem; margin-top: 1rem;">
+                <div style="background: #e8f5e9; padding: 1rem; border-radius: 6px;">
+                    <div style="color: #2e7d32; font-size: 0.9rem; font-weight: 600;">Ensemble Average (Model)</div>
+                    <div style="color: #1b5e20; font-size: 1.8rem; font-weight: bold;">{{ model_stats.ensemble_stats.avg_accuracy }}%</div>
+                </div>
+                <div style="background: #e3f2fd; padding: 1rem; border-radius: 6px;">
+                    <div style="color: #1565c0; font-size: 0.9rem; font-weight: 600;">Best Model</div>
+                    <div style="color: #0d47a1; font-size: 1.1rem; font-weight: bold;">{{ model_stats.ensemble_stats.best_model.replace('_', ' ').title() }}</div>
+                    <div style="color: #1976d2; font-size: 1.3rem; font-weight: bold;">{{ model_stats.ensemble_stats.best_accuracy }}% (Model)</div>
+                </div>
+                <div style="background: #fff3e0; padding: 1rem; border-radius: 6px;">
+                    <div style="color: #e65100; font-size: 0.9rem; font-weight: 600;">Training Data (Model)</div>
+                    <div style="color: #bf360c; font-size: 1.3rem; font-weight: bold;">{{ "{:,}".format(model_stats.trained_on_reviews) }}</div>
+                    <div style="color: #e64a19; font-size: 0.8rem;">reviews</div>
+                </div>
+                {% if model_stats.last_training_timestamp %}
+                <div style="background: #f3e5f5; padding: 1rem; border-radius: 6px;">
+                    <div style="color: #6a1b9a; font-size: 0.9rem; font-weight: 600;">Last Trained</div>
+                    <div style="color: #4a148c; font-size: 0.9rem; font-weight: bold;">{{ model_stats.last_training_timestamp[:19] }}</div>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+
+        <!-- Individual Model Accuracy Cards -->
+        <div class="card" style="grid-column: 1 / -1;">
+            <h3>Individual Model Accuracies (Real-Time from Model)</h3>
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 1rem; margin-top: 1rem;">
+                {% for model_name, metrics in model_stats.model_details.items() %}
+                <div style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); padding: 1rem; border-radius: 6px; color: white;">
+                    <div style="font-size: 0.85rem; font-weight: 600; margin-bottom: 0.3rem;">{{ model_name.replace('_', ' ').title() }}</div>
+                    <div style="font-size: 1.6rem; font-weight: bold;">{{ metrics.accuracy }}%</div>
+                    {% if metrics.auc %}
+                    <div style="font-size: 0.75rem; opacity: 0.9; margin-top: 0.2rem;">AUC: {{ metrics.auc }}%</div>
+                    {% endif %}
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+        {% endif %}
+
+        <div style="height: 1rem;"></div>            <div class="auth-section">
+                <h3>Phase 3 Architecture Components</h3>
+                <p>This system implements the complete Phase 3 architecture with advanced features:</p>
+                
+                <div class="features">
+                    <div class="feature">
+                        <h4>7-Model ML Ensemble</h4>
+                        <p>Advanced fraud detection using Logistic Regression, Random Forest, Gradient Boosting, Naive Bayes, SVM, AdaBoost, and XGBoost.</p>
+                    </div>
+                    
+                    <div class="feature">
+                        <h4>JWT Authentication</h4>
+                        <p>Role-based access control with JWT tokens supporting admin, analyst, and API user roles.</p>
+                    </div>
+                    
+                    <div class="feature">
+                        <h4>Webhook API Gateway</h4>
+                        <p>Real-time review processing from e-commerce platforms including Shopify, Magento, WooCommerce, and Amazon.</p>
+                    </div>
+                    
+                    <div class="feature">
+                        <h4>Batch Processing</h4>
+                        <p>CSV file upload and bulk analysis with progress tracking and multi-format export capabilities.</p>
+                    </div>
+                    
+                    <div class="feature">
+                        <h4>Reviewer Analytics</h4>
+                        <p>Behavioral pattern detection and fraud campaign identification across multiple reviewers.</p>
+                    </div>
+                    
+                    <div class="feature">
+                        <h4>Professional Architecture</h4>
+                        <p>Production-ready system with proper error handling, monitoring, and scalable design patterns.</p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card">
+                <h3>Default Authentication</h3>
+                <p>For testing Phase 3 authentication features:</p>
+                <ul style="margin: 1rem 0; padding-left: 2rem;">
+                    <li><strong>Admin:</strong> username: admin, password: admin123</li>
+                    <li><strong>Analyst:</strong> username: analyst, password: analyst123</li>
+                    <li><strong>API User:</strong> username: api_user, password: api123</li>
+                </ul>
+                <a href="/analyze" class="btn btn-success">Start Analysis</a>
+            </div>
+        </div>
+    </main>
+
+    <footer class="footer">
+        <div class="container">
+            <p>&copy; 2025 Fraud Detection System - Phase 3 Architecture Implementation</p>
+        </div>
+    </footer>
+</body>
+</html>

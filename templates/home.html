@@ -1,0 +1,667 @@
+{% extends 'base.html' %}
+{% block title %}Dashboard | Fake Review Monitor{% endblock %}
+{% block content %}
+<div class="hero">
+  <h1><i class="fas fa-shield-alt"></i> Fake Review Detection System</h1>
+  <p>Advanced fraud detection system for product review analysis</p>
+</div>
+
+<div class="card">
+  <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px;">
+    <h3 style="margin: 0;"><i class="fas fa-chart-bar"></i> System Statistics</h3>
+    <button onclick="manualRefresh()" id="refreshBtn" style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; border: none; padding: 10px 20px; border-radius: 8px; cursor: pointer; font-weight: 600; font-size: 0.95em; transition: all 0.3s ease; display: flex; align-items: center; gap: 8px;">
+      <i class="fas fa-sync-alt" id="refreshIcon"></i> Refresh Dashboard
+    </button>
+  </div>
+  <div class="stats-grid">
+    <div class="stat-box clickable" onclick="navigateToPage('/reviews')" title="View all reviews loaded in model">
+      <div class="number">{{ "{:,}".format(model_stats.model_total_reviews) }}</div>
+      <div class="label">Total Reviews (Model)</div>
+      <div class="stat-action"><i class="fas fa-database"></i> View All</div>
+    </div>
+    <div class="stat-box clickable" onclick="navigateToPage('/reviews?filter=suspicious')" title="View suspicious reviews detected by ML">
+      <div class="number" style="color:#e53e3e;">{{ model_stats.model_suspicious_predictions or 0 }}</div>
+      <div class="label">Suspicious Predictions (Model)</div>
+      <div class="stat-action"><i class="fas fa-exclamation-triangle"></i> Inspect</div>
+    </div>
+    <div class="stat-box clickable" onclick="navigateToPage('/reviews?filter=legitimate')" title="View legitimate reviews verified by system">
+      <div class="number" style="color:#38a169;">{{ model_stats.model_legitimate_predictions or 0 }}</div>
+      <div class="label">Legitimate Predictions (Model)</div>
+      <div class="stat-action"><i class="fas fa-check-circle"></i> Verified</div>
+    </div>
+    <div class="stat-box clickable" onclick="navigateToPage('/metrics-dashboard')" title="View real system accuracy and performance">
+      <div class="number" style="color:#667eea;">{{ model_stats.model_system_accuracy or 0 }}%</div>
+      <div class="label">System Accuracy (Model)</div>
+      <div class="stat-action"><i class="fas fa-chart-line"></i> Monitor</div>
+    </div>
+  </div>
+</div>
+
+<div class="card">
+  <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px;">
+    <h3 style="margin: 0;"><i class="fas fa-sync-alt"></i> Training Status</h3>
+    <button onclick="triggerManualTraining()" id="trainBtn" style="background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%); color: white; border: none; padding: 10px 20px; border-radius: 8px; cursor: pointer; font-weight: 600; font-size: 0.95em; transition: all 0.3s ease; display: flex; align-items: center; gap: 8px;">
+      <i class="fas fa-brain" id="trainIcon"></i> Train Models
+    </button>
+  </div>
+  <div style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; padding: 20px; border-radius: 10px;">
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 15px; margin-bottom: 15px;">
+      <div>
+        <div style="font-size: 0.9em; opacity: 0.9;">Trained On</div>
+        <div style="font-size: 1.8em; font-weight: bold;">{{ "{:,}".format(model_stats.trained_on_reviews) }}</div>
+        <div style="font-size: 0.85em; opacity: 0.8;">reviews processed</div>
+      </div>
+      <div>
+        <div style="font-size: 0.9em; opacity: 0.9;">Database Total</div>
+        <div style="font-size: 1.8em; font-weight: bold;">{{ "{:,}".format(model_stats.database_total_reviews) }}</div>
+        <div style="font-size: 0.85em; opacity: 0.8;">reviews available</div>
+      </div>
+      <div>
+        <div style="font-size: 0.9em; opacity: 0.9;">New Reviews</div>
+        <div style="font-size: 1.8em; font-weight: bold; color: {% if model_stats.new_reviews_pending >= 10000 %}#fbbf24{% else %}#d1fae5{% endif %};">
+          {{ "{:,}".format(model_stats.new_reviews_pending) }}
+        </div>
+        <div style="font-size: 0.85em; opacity: 0.8;">pending retraining</div>
+      </div>
+    </div>
+    {% if model_stats.needs_retraining %}
+    <div style="background: rgba(251, 191, 36, 0.2); border-left: 4px solid #fbbf24; padding: 12px; border-radius: 6px; margin-top: 10px;">
+      <i class="fas fa-exclamation-triangle"></i> <strong>Retraining recommended:</strong> 10,000+ new reviews detected. 
+      <button onclick="triggerRetraining()" style="background: #fbbf24; color: #000; border: none; padding: 8px 16px; border-radius: 5px; cursor: pointer; margin-left: 10px; font-weight: bold;">
+        <i class="fas fa-sync-alt"></i> Retrain Now
+      </button>
+    </div>
+    {% else %}
+    <div style="background: rgba(209, 250, 229, 0.2); border-left: 4px solid #10b981; padding: 12px; border-radius: 6px; margin-top: 10px;">
+      <i class="fas fa-check-circle"></i> <strong>Training up-to-date:</strong> All reviews processed through detection models.
+    </div>
+    {% endif %}
+  </div>
+</div>
+
+<!-- Real-time Model Performance Metrics -->
+{% if model_stats.ensemble_stats and model_stats.ensemble_stats.total_models > 0 %}
+<div class="card">
+  <h3><i class="fas fa-chart-line"></i> Real-Time Model Performance</h3>
+  <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1rem; margin-top: 1rem;">
+    <div style="background: linear-gradient(135deg, #10b981 0%, #059669 100%); padding: 1.2rem; border-radius: 8px; color: white;">
+      <div style="font-size: 0.9rem; font-weight: 600; opacity: 0.9;"><i class="fas fa-chart-line"></i> Ensemble Average</div>
+      <div style="font-size: 2.2rem; font-weight: bold; margin-top: 0.3rem;">{{ model_stats.ensemble_stats.avg_accuracy }}%</div>
+      <div style="font-size: 0.8rem; opacity: 0.8; margin-top: 0.2rem;">Across {{ model_stats.ensemble_stats.total_models }} models</div>
+    </div>
+    <div style="background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%); padding: 1.2rem; border-radius: 8px; color: white;">
+      <div style="font-size: 0.9rem; font-weight: 600; opacity: 0.9;"><i class="fas fa-trophy"></i> Best Model</div>
+      <div style="font-size: 1.2rem; font-weight: bold; margin-top: 0.3rem;">{{ model_stats.ensemble_stats.best_model.replace('_', ' ').title() }}</div>
+      <div style="font-size: 2rem; font-weight: bold; margin-top: 0.2rem;">{{ model_stats.ensemble_stats.best_accuracy }}%</div>
+    </div>
+    <div style="background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%); padding: 1.2rem; border-radius: 8px; color: white;">
+      <div style="font-size: 0.9rem; font-weight: 600; opacity: 0.9;"><i class="fas fa-database"></i> Training Data</div>
+      <div style="font-size: 2rem; font-weight: bold; margin-top: 0.3rem;">{{ "{:,}".format(model_stats.trained_on_reviews) }}</div>
+      <div style="font-size: 0.8rem; opacity: 0.8; margin-top: 0.2rem;">reviews analyzed</div>
+    </div>
+    {% if model_stats.last_training_timestamp %}
+    <div style="background: linear-gradient(135deg, #8b5cf6 0%, #7c3aed 100%); padding: 1.2rem; border-radius: 8px; color: white;">
+      <div style="font-size: 0.9rem; font-weight: 600; opacity: 0.9;"><i class="fas fa-clock"></i> Last Trained</div>
+      <div style="font-size: 0.95rem; font-weight: bold; margin-top: 0.5rem;">{{ model_stats.last_training_timestamp }}</div>
+    </div>
+    {% endif %}
+  </div>
+
+  <!-- Individual Model Accuracy Cards -->
+  <div style="margin-top: 1.5rem;">
+    <h4 style="margin-bottom: 1rem; color: #374151;"><i class="fas fa-th"></i> Individual Model Accuracies</h4>
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 0.8rem;">
+      {% for model_name, metrics in model_stats.model_details.items() %}
+      <div style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); padding: 1rem; border-radius: 6px; color: white; text-align: center; transition: transform 0.2s;" onmouseover="this.style.transform='translateY(-3px)'" onmouseout="this.style.transform='translateY(0)'">
+        <div style="font-size: 0.8rem; font-weight: 600; margin-bottom: 0.4rem; opacity: 0.9;">{{ model_name.replace('_', ' ').title() }}</div>
+        <div style="font-size: 1.8rem; font-weight: bold;">{{ metrics.accuracy }}%</div>
+        {% if metrics.auc %}
+        <div style="font-size: 0.7rem; opacity: 0.8; margin-top: 0.3rem; border-top: 1px solid rgba(255,255,255,0.3); padding-top: 0.3rem;">AUC: {{ metrics.auc }}%</div>
+        {% endif %}
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+{% endif %}
+
+<div class="card">
+  <h3><i class="fas fa-robot"></i> Detection System Overview</h3>
+  <p style="color:#4a5568; margin-bottom:20px;">Hybrid ML + Rule-Based Fraud Detection</p>
+  <div style="display:grid; grid-template-columns:1fr 1fr; gap:20px;">
+    <div style="background:linear-gradient(135deg, #667eea 0%, #764ba2 100%); color:white; padding:20px; border-radius:10px;">
+      <h4 style="margin:0 0 15px; font-size:1.3em;"><i class="fas fa-chart-line"></i> 7 Statistical Models</h4>
+      <ul style="list-style:none; padding:0; margin:0; font-size:0.95em;">
+        {% if model_stats.ensemble_stats and model_stats.ensemble_stats.best_model and model_stats.ensemble_stats.best_accuracy %}
+        <li style="padding:5px 0;"><i class="fas fa-check-circle"></i> {{ model_stats.ensemble_stats.best_model.replace('_', ' ').title() }} ({{ model_stats.ensemble_stats.best_accuracy }}% accuracy)</li>
+        {% else %}
+        <li style="padding:5px 0;"><i class="fas fa-check-circle"></i> XGBoost (Best Model)</li>
+        {% endif %}
+        <li style="padding:5px 0;"><i class="fas fa-check-circle"></i> Gradient Boosting</li>
+        <li style="padding:5px 0;"><i class="fas fa-check-circle"></i> Random Forest</li>
+        <li style="padding:5px 0;"><i class="fas fa-check-circle"></i> AdaBoost</li>
+        <li style="padding:5px 0;"><i class="fas fa-check-circle"></i> Logistic Regression</li>
+        <li style="padding:5px 0;"><i class="fas fa-check-circle"></i> SVM & Naive Bayes</li>
+      </ul>
+      <div style="margin-top:15px; padding-top:15px; border-top:1px solid rgba(255,255,255,0.3); font-weight:bold;">
+        70% Weight in Final Score
+      </div>
+    </div>
+    <div style="background:linear-gradient(135deg, #48bb78 0%, #38a169 100%); color:white; padding:20px; border-radius:10px;">
+      <h4 style="margin:0 0 15px; font-size:1.3em;"><i class="fas fa-shield-alt"></i> 6 Detection Rules</h4>
+      <ul style="list-style:none; padding:0; margin:0; font-size:0.95em;">
+        <li style="padding:5px 0;"><i class="fas fa-check-circle"></i> Dual Sentiment Analysis</li>
+        <li style="padding:5px 0;"><i class="fas fa-check-circle"></i> Content Similarity</li>
+        <li style="padding:5px 0;"><i class="fas fa-check-circle"></i> Alarming Tone Detection</li>
+        <li style="padding:5px 0;"><i class="fas fa-check-circle"></i> Personal Story Pattern</li>
+        <li style="padding:5px 0;"><i class="fas fa-check-circle"></i> LSA Semantic Analysis</li>
+        <li style="padding:5px 0;"><i class="fas fa-check-circle"></i> Content Quality Check</li>
+      </ul>
+      <div style="margin-top:15px; padding-top:15px; border-top:1px solid rgba(255,255,255,0.3); font-weight:bold;">
+        30% Weight in Final Score
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="card">
+  <h3><i class="fas fa-bars"></i> Application Menu</h3>
+  <div class="menu-grid">
+    <a href="/analyze" class="menu-item" onclick="return navigateToPage('/analyze')">
+      <i class="fas fa-search"></i>
+      <h4>Analyze Review</h4>
+      <p>Single review analysis</p>
+    </a>
+    <a href="/webhook" class="menu-item" onclick="return navigateToPage('/webhook')">
+      <i class="fas fa-link"></i>
+      <h4>Real-time Webhook</h4>
+      <p>Live review monitoring integration</p>
+    </a>
+    <a href="/batch" class="menu-item" onclick="return navigateToPage('/batch')">
+      <i class="fas fa-file-upload"></i>
+      <h4>Batch Analysis</h4>
+      <p>CSV bulk processing</p>
+    </a>
+    <a href="/metrics-dashboard" class="menu-item" onclick="return navigateToPage('/metrics-dashboard')">
+      <i class="fas fa-chart-line"></i>
+      <h4>System Metrics</h4>
+      <p>Performance monitoring</p>
+    </a>
+    <a href="/api-docs" class="menu-item" onclick="return navigateToPage('/api-docs')">
+      <i class="fas fa-code"></i>
+      <h4>API Documentation</h4>
+      <p>Developer integration guide</p>
+    </a>
+    <a href="/reviews" class="menu-item" onclick="return navigateToPage('/reviews')">
+      <i class="fas fa-list"></i>
+      <h4>Review Database</h4>
+      <p>Browse processed reviews</p>
+    </a>
+    <a href="/add-review" class="menu-item" onclick="return navigateToPage('/add-review')">
+      <i class="fas fa-plus"></i>
+      <h4>Add New Review</h4>
+      <p>Submit review for analysis</p>
+    </a>
+  </div>
+</div>
+
+<style>
+.system-status {
+  background: linear-gradient(135deg, #28a745 0%, #20c997 100%);
+  color: white;
+  padding: 12px 20px;
+  border-radius: 25px;
+  text-align: center;
+  margin-bottom: 30px;
+  font-size: 1.1em;
+  font-weight: 500;
+  box-shadow: 0 4px 15px rgba(40, 167, 69, 0.3);
+  border: 2px solid rgba(255, 255, 255, 0.2);
+}
+
+#refreshBtn:hover:not(:disabled) {
+  transform: translateY(-2px);
+  box-shadow: 0 6px 20px rgba(102, 126, 234, 0.4);
+}
+
+#refreshBtn:active:not(:disabled) {
+  transform: translateY(0);
+}
+
+#refreshBtn:disabled {
+  cursor: not-allowed;
+}
+
+#trainBtn:hover:not(:disabled) {
+  transform: translateY(-2px);
+  box-shadow: 0 6px 20px rgba(245, 158, 11, 0.4);
+}
+
+#trainBtn:active:not(:disabled) {
+  transform: translateY(0);
+}
+
+#trainBtn:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.clickable {
+  cursor: pointer;
+  transition: all 0.3s ease;
+  position: relative;
+  overflow: hidden;
+}
+
+.clickable:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 8px 25px rgba(0,0,0,0.15);
+}
+
+.stat-action {
+  opacity: 0;
+  font-size: 0.8em;
+  color: #667eea;
+  margin-top: 8px;
+  transition: opacity 0.3s ease;
+}
+
+.clickable:hover .stat-action {
+  opacity: 1;
+}
+
+.system-status i {
+  margin-right: 8px;
+  font-size: 1.2em;
+}
+
+.menu-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 20px;
+  margin-top: 20px;
+}
+
+.menu-item {
+  display: block;
+  padding: 20px;
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  border-radius: 12px;
+  text-decoration: none;
+  color: white;
+  transition: all 0.3s ease;
+  border: 2px solid transparent;
+  cursor: pointer;
+}
+
+.menu-item:hover {
+  transform: translateY(-5px);
+  box-shadow: 0 10px 25px rgba(0,0,0,0.2);
+  border-color: rgba(255,255,255,0.3);
+  color: white;
+  text-decoration: none;
+}
+
+.menu-item:active {
+  transform: translateY(-2px);
+}
+
+.menu-item i {
+  font-size: 2.5em;
+  margin-bottom: 15px;
+  display: block;
+  opacity: 0.9;
+}
+
+.menu-item h4 {
+  margin: 0 0 10px 0;
+  font-size: 1.3em;
+  font-weight: 600;
+}
+
+.menu-item p {
+  margin: 0;
+  font-size: 0.95em;
+  opacity: 0.85;
+  line-height: 1.4;
+}
+</style>
+
+<div class="system-status">
+  <i class="fas fa-check-circle"></i> System Ready | No Login Required
+</div>
+
+<script>
+// Auto-refresh dashboard metrics
+let lastUpdateTimestamp = null;
+
+window.addEventListener('DOMContentLoaded', function() {
+  console.log('Dashboard loaded - auto-refresh enabled');
+  
+  // Start polling for updates every 5 seconds
+  setInterval(updateMetrics, 5000);
+});
+
+function triggerManualTraining() {
+  const btn = document.getElementById('trainBtn');
+  const icon = document.getElementById('trainIcon');
+  
+  if (!confirm('Train models with new reviews?\n\nThis will train all 7 ML models on the complete dataset including any new reviews. Training may take 2-5 minutes depending on data size.\n\nContinue?')) {
+    return;
+  }
+  
+  // Disable button and show training state
+  btn.disabled = true;
+  btn.style.opacity = '0.6';
+  icon.className = 'fas fa-spinner fa-spin';
+  btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Training Models...';
+  
+  // Show persistent loading overlay
+  const loadingDiv = document.createElement('div');
+  loadingDiv.id = 'training-overlay';
+  loadingDiv.innerHTML = `
+    <div style="background: rgba(0,0,0,0.95); padding: 40px; border-radius: 15px; text-align: center; max-width: 400px;">
+      <i class="fas fa-brain" style="font-size: 3em; color: #f59e0b; margin-bottom: 20px; animation: pulse 2s infinite;"></i>
+      <h3 style="margin: 15px 0; color: white;">Training ML Models</h3>
+      <p style="color: #d1d5db; margin: 10px 0;">Training 7 statistical models...</p>
+      <div style="background: rgba(255,255,255,0.1); border-radius: 10px; padding: 3px; margin-top: 20px;">
+        <div id="training-progress" style="background: linear-gradient(90deg, #f59e0b, #d97706); height: 8px; border-radius: 8px; width: 0%; transition: width 0.3s ease;"></div>
+      </div>
+      <p style="color: #9ca3af; font-size: 0.9em; margin-top: 15px;">This may take 2-5 minutes</p>
+    </div>
+  `;
+  loadingDiv.style.cssText = 'position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.8); z-index: 9999; display: flex; align-items: center; justify-content: center;';
+  document.body.appendChild(loadingDiv);
+  
+  // Simulate progress
+  let progress = 0;
+  const progressInterval = setInterval(() => {
+    progress += Math.random() * 15;
+    if (progress > 95) progress = 95;
+    document.getElementById('training-progress').style.width = progress + '%';
+  }, 500);
+  
+  // Call training API
+  fetch('/api/retrain', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json'
+    }
+  })
+  .then(response => response.json())
+  .then(data => {
+    clearInterval(progressInterval);
+    document.getElementById('training-progress').style.width = '100%';
+    
+    setTimeout(() => {
+      if (loadingDiv.parentNode) {
+        document.body.removeChild(loadingDiv);
+      }
+      
+      if (data.status === 'success') {
+        // Show success message
+        const successMsg = document.createElement('div');
+        successMsg.innerHTML = `
+          <div style="text-align: center;">
+            <i class="fas fa-check-circle" style="font-size: 2.5em; color: #10b981; margin-bottom: 15px;"></i>
+            <h3 style="margin: 10px 0; color: white;">Training Complete!</h3>
+            <p style="color: #d1d5db; margin: 10px 0;">Models trained on <strong>${data.trained_count.toLocaleString()}</strong> reviews</p>
+            <p style="color: #9ca3af; font-size: 0.9em; margin-top: 10px;">Dashboard will refresh in 2 seconds...</p>
+          </div>
+        `;
+        successMsg.style.cssText = 'position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); background: rgba(0,0,0,0.95); padding: 40px; border-radius: 15px; z-index: 9999; min-width: 350px;';
+        document.body.appendChild(successMsg);
+        
+        setTimeout(() => {
+          window.location.reload();
+        }, 2000);
+      } else {
+        // Show error message
+        const errorMsg = document.createElement('div');
+        errorMsg.innerHTML = `
+          <div style="text-align: center;">
+            <i class="fas fa-exclamation-circle" style="font-size: 2.5em; color: #ef4444; margin-bottom: 15px;"></i>
+            <h3 style="margin: 10px 0; color: white;">Training Failed</h3>
+            <p style="color: #d1d5db; margin: 10px 0;">${data.message || 'An error occurred during training'}</p>
+            <button onclick="this.parentElement.parentElement.remove()" style="margin-top: 15px; padding: 8px 20px; background: #4b5563; color: white; border: none; border-radius: 5px; cursor: pointer;">OK</button>
+          </div>
+        `;
+        errorMsg.style.cssText = 'position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); background: rgba(0,0,0,0.95); padding: 40px; border-radius: 15px; z-index: 9999; min-width: 350px;';
+        document.body.appendChild(errorMsg);
+        
+        // Re-enable button
+        btn.disabled = false;
+        btn.style.opacity = '1';
+        btn.innerHTML = '<i class="fas fa-brain"></i> Train Models';
+      }
+    }, 500);
+  })
+  .catch(error => {
+    clearInterval(progressInterval);
+    if (loadingDiv.parentNode) {
+      document.body.removeChild(loadingDiv);
+    }
+    alert('Training request failed: ' + error);
+    console.error('Training error:', error);
+    
+    // Re-enable button
+    btn.disabled = false;
+    btn.style.opacity = '1';
+    btn.innerHTML = '<i class="fas fa-brain"></i> Train Models';
+  });
+}
+
+function manualRefresh() {
+  const btn = document.getElementById('refreshBtn');
+  const icon = document.getElementById('refreshIcon');
+  
+  // Disable button and add spinning animation
+  btn.disabled = true;
+  btn.style.opacity = '0.7';
+  icon.classList.add('fa-spin');
+  
+  // Force update metrics
+  fetch('/api/model-metrics')
+    .then(response => response.json())
+    .then(data => {
+      if (data.error) {
+        alert('Failed to refresh: ' + data.error);
+        return;
+      }
+      
+      // Update timestamp to force refresh
+      lastUpdateTimestamp = null;
+      
+      // Update all metrics
+      updateElement('.stat-box:nth-child(1) .number', formatNumber(data.model_total_reviews));
+      updateElement('.stat-box:nth-child(2) .number', formatNumber(data.model_suspicious_predictions));
+      updateElement('.stat-box:nth-child(3) .number', formatNumber(data.model_legitimate_predictions));
+      updateElement('.stat-box:nth-child(4) .number', data.model_system_accuracy + '%');
+      
+      updateTrainingStatus(data);
+      
+      if (data.ensemble_stats && data.ensemble_stats.total_models > 0) {
+        updateModelPerformance(data);
+      }
+      
+      // Show success message
+      const successMsg = document.createElement('div');
+      successMsg.innerHTML = '<i class="fas fa-check-circle"></i> Dashboard refreshed!';
+      successMsg.style.cssText = 'position: fixed; top: 20px; right: 20px; background: #10b981; color: white; padding: 15px 25px; border-radius: 8px; z-index: 9999; font-weight: 600; box-shadow: 0 4px 15px rgba(16, 185, 129, 0.4);';
+      document.body.appendChild(successMsg);
+      
+      setTimeout(() => {
+        successMsg.style.transition = 'opacity 0.3s ease';
+        successMsg.style.opacity = '0';
+        setTimeout(() => document.body.removeChild(successMsg), 300);
+      }, 2000);
+      
+      console.log('Manual refresh completed at ' + new Date().toLocaleTimeString());
+    })
+    .catch(error => {
+      alert('Failed to refresh dashboard: ' + error);
+      console.error('Refresh error:', error);
+    })
+    .finally(() => {
+      // Re-enable button
+      btn.disabled = false;
+      btn.style.opacity = '1';
+      icon.classList.remove('fa-spin');
+    });
+}
+
+function updateMetrics() {
+  fetch('/api/model-metrics')
+    .then(response => response.json())
+    .then(data => {
+      if (data.error) {
+        console.error('Metrics error:', data.error);
+        return;
+      }
+      
+      // Check if data has changed
+      if (lastUpdateTimestamp === data.timestamp) {
+        return; // No changes
+      }
+      
+      // Update timestamp
+      lastUpdateTimestamp = data.timestamp;
+      
+      // Update main statistics
+      updateElement('.stat-box:nth-child(1) .number', formatNumber(data.model_total_reviews));
+      updateElement('.stat-box:nth-child(2) .number', formatNumber(data.model_suspicious_predictions));
+      updateElement('.stat-box:nth-child(3) .number', formatNumber(data.model_legitimate_predictions));
+      updateElement('.stat-box:nth-child(4) .number', data.model_system_accuracy + '%');
+      
+      // Update training status
+      updateTrainingStatus(data);
+      
+      // Update model performance metrics if available
+      if (data.ensemble_stats && data.ensemble_stats.total_models > 0) {
+        updateModelPerformance(data);
+      }
+      
+      console.log('Dashboard updated at ' + new Date().toLocaleTimeString());
+    })
+    .catch(error => {
+      console.error('Failed to update metrics:', error);
+    });
+}
+
+function updateElement(selector, value) {
+  const element = document.querySelector(selector);
+  if (element && element.textContent !== value) {
+    element.textContent = value;
+    // Add flash effect
+    element.style.transition = 'all 0.3s ease';
+    element.style.backgroundColor = '#fef3c7';
+    setTimeout(() => {
+      element.style.backgroundColor = '';
+    }, 300);
+  }
+}
+
+function formatNumber(num) {
+  return num.toLocaleString();
+}
+
+function updateTrainingStatus(data) {
+  // Update training numbers - find the stat box with "TRAINED ON REVIEWS" label
+  const allStatBoxes = document.querySelectorAll('.stat-box');
+  allStatBoxes.forEach(box => {
+    const label = box.querySelector('.label');
+    if (label && label.textContent.includes('TRAINED ON REVIEWS')) {
+      const numberDiv = box.querySelector('.number');
+      if (numberDiv) {
+        updateElement(numberDiv, formatNumber(data.trained_on_reviews));
+      }
+    }
+    if (label && label.textContent.includes('PENDING RETRAINING')) {
+      const numberDiv = box.querySelector('.number');
+      if (numberDiv) {
+        updateElement(numberDiv, formatNumber(data.new_reviews_pending));
+      }
+    }
+  });
+}
+
+function updateModelPerformance(data) {
+  // Update ensemble average - find stat boxes in model performance section
+  const allStatBoxes = document.querySelectorAll('.stat-box');
+  allStatBoxes.forEach(box => {
+    const label = box.querySelector('.label');
+    if (label && label.textContent.includes('ENSEMBLE AVERAGE')) {
+      const numberDiv = box.querySelector('.number');
+      if (numberDiv) {
+        updateElement(numberDiv, data.ensemble_stats.avg_accuracy + '%');
+      }
+    }
+    if (label && label.textContent.includes('BEST MODEL')) {
+      const numberDiv = box.querySelector('.number');
+      if (numberDiv) {
+        updateElement(numberDiv, data.ensemble_stats.best_accuracy + '%');
+      }
+    }
+    if (label && label.textContent.includes('BEST PERFORMING')) {
+      const modelName = box.querySelector('.model-name');
+      if (modelName) {
+        updateElement(modelName, data.ensemble_stats.best_model);
+      }
+    }
+  });
+}
+
+function navigateToPage(url) {
+  // Add loading indicator
+  const loadingDiv = document.createElement('div');
+  loadingDiv.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Loading...';
+  loadingDiv.style.cssText = 'position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); background: rgba(0,0,0,0.8); color: white; padding: 20px; border-radius: 10px; z-index: 9999; font-size: 1.2em;';
+  document.body.appendChild(loadingDiv);
+  
+  // Navigate after short delay to show loading
+  setTimeout(function() {
+    window.location.href = url;
+  }, 200);
+  
+  return false; // Prevent default link behavior
+}
+
+function triggerRetraining() {
+  if (!confirm('This will retrain all models on the complete dataset. This may take several minutes. Continue?')) {
+    return;
+  }
+  
+  // Show loading indicator
+  const loadingDiv = document.createElement('div');
+  loadingDiv.id = 'retraining-loader';
+  loadingDiv.innerHTML = '<i class="fas fa-spinner fa-spin"></i><br><strong>Retraining Models...</strong><br><span style="font-size:0.9em;">This may take 5-10 minutes</span>';
+  loadingDiv.style.cssText = 'position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); background: rgba(0,0,0,0.9); color: white; padding: 30px; border-radius: 10px; z-index: 9999; font-size: 1.2em; text-align: center;';
+  document.body.appendChild(loadingDiv);
+  
+  // Call retraining API
+  fetch('/api/retrain', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json'
+    }
+  })
+  .then(response => response.json())
+  .then(data => {
+    document.body.removeChild(loadingDiv);
+    
+    if (data.status === 'success') {
+      alert('Retraining completed successfully!\n\nModels trained on ' + data.trained_count.toLocaleString() + ' reviews.');
+      window.location.reload();
+    } else if (data.status === 'skipped') {
+      alert('No retraining needed or operation failed.\n\n' + data.message);
+    } else {
+      alert('Retraining failed: ' + (data.error || 'Unknown error'));
+    }
+  })
+  .catch(error => {
+    document.body.removeChild(document.getElementById('retraining-loader'));
+    alert('Retraining request failed: ' + error);
+  });
+}
+</script>
+{% endblock %}

@@ -1,0 +1,58 @@
+{
+  "legitimate_review": {
+    "customer_id": "CUSTOMER_54",
+    "product_id": "B15613654",
+    "product_name": "Royal SE 2800 Hand-Held Spot Cleaner",
+    "star_rating": 4,
+    "review_headline": "Great for pet messes",
+    "review_text": "I purchased this about three weeks ago along with a new puppy. Those of you who know about potty training a puppy can imagine how happy I am to have the spot scrubber. I use it so much I don't even unplug it from the wall. I only have two complaints for the spot scrubber though. First of all, the cleaning solution tank does not hold enough. I can fill it 4 times before the dirty water creeps just under the full line in the dirty water tank. My solution to this problem is to just tote one of those generic household cleaner spray bottles with the cleaning water mixture in it around with the spot scrubber. My second complaint is that the exhaust smells just like whatever you just vaccumed up. So, if you don't clean the dirty water tank EVERY TIME you use it, well let's just say it's not aromatherapy. As far as performance, it is very powerful because it is a plug in model versus a cordless. Every spot I have cleaned on my carpet turned out SO clean I have had to go over that entire area around it to prevent it from looking, well, spotted. The true test of how well it works comes from how your house smells when you walk in the front door. I have a friend who has a different hand held carpet cleaner and a small dog, and her house doesn't smell as clean as she would like. She pointed out how good my house smelled when she came over which obviously made me very happy. So, I would highly recommend this hand vac/carpet cleaner because no smell has to mean it is getting the job done right the first time.",
+    "verified_purchase": "Y",
+    "helpful_votes": 37,
+    "total_votes": 38,
+    "marketplace": "US",
+    "product_category": "Mobile_Electronics",
+    "expected_result": "LEGITIMATE - Detailed, balanced review with pros and cons"
+  },
+  "suspicious_review": {
+    "customer_id": "CUSTOMER_1523",
+    "product_id": "B00K3L4M5N",
+    "product_name": "Running Shoes",
+    "star_rating": 1,
+    "review_headline": "Terrible quality - DO NOT BUY!!!",
+    "review_text": "Worst purchase ever! Shoes fell apart after ONE week! The sole separated and stitching came undone. Complete waste of money. This company should be ashamed. AVOID AT ALL COSTS!!!",
+    "verified_purchase": "N",
+    "helpful_votes": 2,
+    "total_votes": 45,
+    "marketplace": "US",
+    "product_category": "Sports",
+    "expected_result": "SUSPICIOUS/FRAUDULENT - Unverified, extreme language, all caps, low helpfulness ratio"
+  },
+  "positive_verified": {
+    "customer_id": "CUSTOMER_4567",
+    "product_id": "B00P7Q8R9S",
+    "product_name": "USB-C Charging Cable",
+    "star_rating": 5,
+    "review_headline": "Best cable I've ever owned",
+    "review_text": "This cable is incredibly durable and charges my phone super fast. I've had it for 6 months with daily use and it still looks brand new. Worth every penny!",
+    "verified_purchase": "Y",
+    "helpful_votes": 23,
+    "total_votes": 24,
+    "marketplace": "US",
+    "product_category": "Electronics",
+    "expected_result": "LEGITIMATE - Verified purchase, specific details, high helpfulness"
+  },
+  "mixed_review": {
+    "customer_id": "CUSTOMER_9342",
+    "product_id": "B00X9Y8Z7W",
+    "product_name": "Stainless Steel Water Bottle",
+    "star_rating": 3,
+    "review_headline": "Decent but not perfect",
+    "review_text": "The bottle keeps water cold for hours which is great. However, the lid is a bit difficult to open and close. Also noticed some condensation on the outside. Overall it's okay for the price.",
+    "verified_purchase": "Y",
+    "helpful_votes": 8,
+    "total_votes": 12,
+    "marketplace": "US",
+    "product_category": "Home",
+    "expected_result": "LEGITIMATE - Balanced feedback with both pros and cons"
+  }
+}
