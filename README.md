@@ -74,4 +74,3 @@ Python | Flask | XGBoost | Scikit-learn | SQLite | PyJWT | bcrypt | NLTK | Panda
 
 ---
 > Group 34 | Software Engineering for AI | UNT
-> Developer: [kalyankumar-sandireddy.online](https://kalyankumar-sandireddy.online)
